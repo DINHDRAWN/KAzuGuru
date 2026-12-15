@@ -44,9 +44,14 @@ The development server does not register the offline service worker. To try offl
 
 A phone needs HTTPS to install the app. That comes with Tailscale in milestone 2.
 
+### New versions
+
+After `npm run build`, the app picks up the new version by itself: straight away when you open it, or at your next change of screen if you are already using it, so nothing you are typing is lost. An open app looks for a new version whenever it comes back to the foreground.
+
 ## Tests for milestone 1
 
 - `e2e/m1-done-when.spec.ts` is the "Done when" check: the app is installed once, then its server is shut down and the browser is offline; the app opens, a course with topics is created, the browser is closed and started again, and the course and its topics are still there.
+- `e2e/app-update.spec.ts` checks that a new version is picked up by itself, without losing typed text.
 - `e2e/m1-screens.spec.ts` covers the screens, C1 (courses), C4 (topics with Undo), the notes on later features, the dark theme and the install manifest.
 - `app/src/**/*.test.ts` and `shared/src/**/*.test.ts` cover the local database, the outbox, dates and the design rules (no colour values outside `app/src/styles/tokens.css`, icons equal to `design/icons`).
 

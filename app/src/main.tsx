@@ -14,9 +14,12 @@ import './styles/tokens.css';
 import './styles/app.css';
 
 import { router } from './App.tsx';
+import { keepAppUpdated } from './lib/updates.ts';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />
   </StrictMode>,
 );
+
+keepAppUpdated(router);

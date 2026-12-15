@@ -9,8 +9,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // The app decides when to switch to a new version (src/lib/updates.ts).
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/icon.svg', 'icons/icon-32.png', 'icons/icon-180.png'],
       manifest: {
         id: '/',
@@ -35,8 +36,8 @@ export default defineConfig({
         // The whole app, its fonts and icons are stored on the device, so it opens offline.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',
+        // The first install takes over the open page at once, so it works offline right away.
         clientsClaim: true,
-        skipWaiting: true,
         cleanupOutdatedCaches: true,
       },
     }),
