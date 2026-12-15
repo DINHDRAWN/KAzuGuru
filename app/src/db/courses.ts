@@ -1,0 +1,101 @@
+import {
+  checkName,
+  isCourseLanguage,
+  isDateOnly,
+  newId,
+  normalizeName,
+  ValidationError,
+  type Course,
+  type CourseLanguage,
+} from '@kazuguru/shared';
+import { db, nowIso, recordChange } from './db.ts';
+
+export interface CourseInput {
+  name: string;
+  exam_date: string | null;
+  language: CourseLanguage;
+}
+
+function cleanInput(input: CourseInput): CourseInput {
+  const error = checkName(input.name, 'course');
+  if (error) throw new ValidationError(error);
+  const examDate = input.exam_date === '' ? null : input.exam_date;
+  if (examDate !== null && !isDateOnly(examDate)) throw new ValidationError('Enter a valid exam date.');
+  if (!isCourseLanguage(input.language)) throw new ValidationError('Choose a language.');
+  return { name: normalizeName(input.name), exam_date: examDate, language: input.language };
+}
+
+/** C1: create a course. Returns the new course. */
+export async function createCourse(input: CourseInput): Promise<Course> {
+  const clean = cleanInput(input);
+  const now = nowIso();
+  const course: Course = {
+    id: newId(),
+    user_id: null,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+    archived: false,
+    ...clean,
+  };
+  await db.transaction('rw', db.courses, db.outbox, async () => {
+    await db.courses.add(course);
+    const { id, ...fields } = course;
+    await recordChange('courses', id, 'create', fields, now);
+  });
+  return course;
+}
+
+type CourseChanges = Partial<Pick<Course, 'name' | 'exam_date' | 'language' | 'archived' | 'deleted_at'>>;
+
+/** Saves only the fields that really changed, each with the time of the change (sync rule 5). */
+async function changeCourse(id: string, changes: CourseChanges): Promise<void> {
+  await db.transaction('rw', db.courses, db.outbox, async () => {
+    const course = await db.courses.get(id);
+    if (!course) throw new Error('Course not found.');
+    const changed: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(changes)) {
+      if (course[key as keyof Course] !== value) changed[key] = value;
+    }
+    if (Object.keys(changed).length === 0) return;
+    const now = nowIso();
+    await db.courses.update(id, { ...changed, updated_at: now });
+    await recordChange('courses', id, 'update', changed, now);
+  });
+}
+
+/** C1: rename, set the exam date or language. */
+export async function updateCourse(id: string, input: CourseInput): Promise<void> {
+  await changeCourse(id, cleanInput(input));
+}
+
+/** C1: archive or bring back a course. */
+export async function setCourseArchived(id: string, archived: boolean): Promise<void> {
+  await changeCourse(id, { archived });
+}
+
+/** C1: delete a course and its topics. Records stay as deleted, so the deletion can be synced. */
+export async function deleteCourse(id: string): Promise<void> {
+  await db.transaction('rw', db.courses, db.topics, db.outbox, async () => {
+    const now = nowIso();
+    const topics = await db.topics.where('course_id').equals(id).filter((t) => t.deleted_at === null).toArray();
+    for (const topic of topics) {
+      await db.topics.update(topic.id, { deleted_at: now, updated_at: now });
+      await recordChange('topics', topic.id, 'update', { deleted_at: now }, now);
+    }
+    await changeCourse(id, { deleted_at: now });
+  });
+}
+
+/** All courses that are not deleted, in the order they were created. */
+export async function listCourses(): Promise<Course[]> {
+  const all = await db.courses.toArray();
+  return all
+    .filter((c) => c.deleted_at === null)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+}
+
+export async function getCourse(id: string): Promise<Course | undefined> {
+  const course = await db.courses.get(id);
+  return course && course.deleted_at === null ? course : undefined;
+}

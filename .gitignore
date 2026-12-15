@@ -8,3 +8,5 @@ data/
 backups/
 test-results/
 playwright-report/
+dev-dist/
+*.tsbuildinfo

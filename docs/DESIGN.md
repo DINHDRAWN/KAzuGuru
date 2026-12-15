@@ -13,6 +13,7 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 | `line` | `#2E3A5A` | Borders between rows, empty part of progress bars |
 | `control-border` | `#7482A6` | Borders of inputs and secondary buttons |
 | `primary` | `#2F55D9` | Fill of main buttons and progress bars, with white text |
+| `on-primary` | `#FFFFFF` | Text and icons on `primary` |
 | `primary-text` | `#A3B8FF` | Links, text buttons, active tab, focus ring |
 | `selected` | `#26366B` | Background of selected items and messages |
 | `selected-border` | `#7E99F5` | Border of selected items, line above the active tab |
@@ -22,6 +23,7 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 | `paper-line` | `#26314F` | Lines in text answers, every 28 px |
 | `terminal` | `#0A0F1C` | Background of Activity |
 | `highlight` | `#FFE88F` | Quoted passage on a source page, with `#131B2E` text |
+| `scrim` | `rgb(5 8 16 / 0.72)` | Darkens the screen behind a sheet such as "Hand in now?" |
 
 - Define every colour once as a CSS variable with these names and never write a colour value in a component. A light theme may follow later.
 - Set `color-scheme: dark`, so date pickers, lists and scroll bars are dark too. Ignore the light or dark setting of the device.

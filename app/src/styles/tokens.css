@@ -1,0 +1,32 @@
+/*
+ * Design tokens from docs/DESIGN.md. This is the only file with colour values:
+ * components use these variables, so a light theme can be added later in one place.
+ */
+:root {
+  color-scheme: dark;
+
+  --background: #0e1424;
+  --surface: #182036;
+  --ink: #e6ebf5;
+  --muted: #a7b2ca;
+  --line: #2e3a5a;
+  --control-border: #7482a6;
+  --primary: #2f55d9;
+  --on-primary: #ffffff;
+  --primary-text: #a3b8ff;
+  --selected: #26366b;
+  --selected-border: #7e99f5;
+  --selected-text: #cbd7ff;
+  --correction: #ff9e8a;
+  --margin-rule: #b9604d;
+  --paper-line: #26314f;
+  --terminal: #0a0f1c;
+  --highlight: #ffe88f;
+  --scrim: rgb(5 8 16 / 0.72);
+
+  --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+
+  --radius: 8px;
+  --side: 20px;
+}

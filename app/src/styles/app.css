@@ -1,0 +1,819 @@
+/* Layout and components. Colours come only from tokens.css. Values follow design/source. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 22px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* No laptop layout yet: the phone layout is centred with a maximum width. */
+#root {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--primary-text);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* ---------- Screens ---------- */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.screen-main {
+  flex: 1 1 auto;
+  padding: 0 var(--side) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tab-header {
+  padding: 20px var(--side) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.tagline {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+}
+
+.page-title {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sub-header {
+  padding: 8px var(--side) 0 8px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.icon-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+
+.header-action {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font: 600 15px/20px var(--font-text);
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.subpage-title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.screen-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 12px var(--side) max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--background);
+}
+
+/* ---------- Bottom bar ---------- */
+
+.bottom-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.bottom-tab {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+  height: 64px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  border-top: 3px solid transparent;
+}
+
+.bottom-tab[aria-current='page'] {
+  font-weight: 700;
+  color: var(--primary-text);
+  border-top-color: var(--selected-border);
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font: 600 16px/20px var(--font-text);
+  text-decoration: none;
+  text-align: center;
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--control-border);
+  color: var(--ink);
+}
+
+.btn-text {
+  background: transparent;
+  color: var(--primary-text);
+  min-height: 44px;
+  padding: 0;
+}
+
+.btn-danger {
+  color: var(--correction);
+}
+
+.btn-icon-start {
+  padding-left: 12px;
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* ---------- Cards and rows ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.empty-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.section-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.section-note {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row-main {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 14px 12px 14px 16px;
+}
+
+.row-link {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row-title {
+  display: block;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.row-title-small {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.row-detail {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+/* The red margin with points, scores or days, as on a corrected exam. */
+.row-margin {
+  flex: none;
+  width: 64px;
+  border-left: 2px solid var(--margin-rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 16px/20px var(--font-mono);
+  color: var(--ink);
+}
+
+.row-margin-muted {
+  color: var(--muted);
+}
+
+.row-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px 4px 6px 16px;
+}
+
+.row-action .btn {
+  padding: 0 12px;
+}
+
+/* ---------- Home ---------- */
+
+.hero {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hero-title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hero-count {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.hero-number {
+  font: 600 56px/52px var(--font-mono);
+  letter-spacing: -0.04em;
+}
+
+.hero-label {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.hero-text {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.hero-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--selected-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.exam-row {
+  padding: 8px 12px 8px 16px;
+}
+
+/* ---------- Courses ---------- */
+
+/* An empty sheet of lined exam paper with its red margin. */
+.paper {
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(100% - 66px),
+      var(--margin-rule) calc(100% - 66px),
+      var(--margin-rule) calc(100% - 64px),
+      transparent calc(100% - 64px)
+    ),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--paper-line) 27px, var(--paper-line) 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-height: 338px;
+  padding: 28px 80px 0 16px;
+}
+
+.paper-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.paper-text {
+  margin-top: 28px;
+  line-height: 28px;
+}
+
+.list-head {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.archived {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archived > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.archived > summary::-webkit-details-marker {
+  display: none;
+}
+
+.archived > summary svg {
+  transition: transform 0.15s;
+}
+
+.archived[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+/* ---------- Course ---------- */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: 14px;
+  padding: 18px 16px;
+}
+
+.step + .step {
+  border-top: 1px solid var(--line);
+}
+
+.step-number {
+  flex: none;
+  width: 24px;
+  font: 600 24px/28px var(--font-mono);
+  color: var(--primary-text);
+}
+
+.step-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-title {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.step-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.step-inactive .step-number,
+.step-inactive .step-title {
+  color: var(--muted);
+}
+
+/* ---------- Forms ---------- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+.input {
+  height: 48px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: 500 16px/22px var(--font-text);
+  color: var(--ink);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--correction);
+}
+
+.hint {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--correction);
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.input-row .input {
+  flex: 1 1 0;
+}
+
+/* ---------- Topics ---------- */
+
+.topic-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topic-row {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-left: 16px;
+}
+
+.topic-row + .topic-row {
+  border-top: 1px solid var(--line);
+}
+
+.topic-name {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.topic-rename {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.topic-rename .input {
+  height: 44px;
+}
+
+.icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.topics-empty {
+  padding: 17px 16px;
+  color: var(--muted);
+}
+
+.undo-bar {
+  background: var(--selected);
+  border: 1px solid var(--selected-border);
+  border-radius: var(--radius);
+  padding: 0 4px 0 16px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.undo-bar button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--primary-text);
+  font: 700 16px/20px var(--font-text);
+}
+
+/* ---------- Settings ---------- */
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 4px 16px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+
+.settings-group > * + * {
+  border-top: 1px solid var(--line);
+}
+
+.settings-value {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.settings-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-item .note {
+  padding: 0 16px 12px;
+}
+
+/* ---------- Notes for features that come later ---------- */
+
+.note {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+/* An empty note stays in the page, so screen readers announce it once it gets text,
+   but it takes no space in the layout. */
+.note:empty {
+  position: absolute;
+}
+
+/* ---------- Sheet ---------- */
+
+.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 480px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 24px var(--side) max(28px, env(safe-area-inset-bottom));
+}
+
+.sheet::backdrop {
+  background: var(--scrim);
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sheet-title {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sheet-text {
+  margin-top: 6px;
+  line-height: 23px;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.settings-row svg {
+  color: var(--muted);
+}

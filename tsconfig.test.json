@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["shared/src/**/*.test.ts", "app/src/**/*.test.ts", "e2e", "vitest.config.ts", "playwright.config.ts"]
+}
