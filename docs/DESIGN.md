@@ -6,22 +6,22 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `background` | `#0E1424` | Page |
-| `surface` | `#182036` | Lists, inputs, secondary buttons, bottom bar |
+| `background` | `#000000` | Page |
+| `surface` | `#0D0F14` | Lists, inputs, secondary buttons, bottom bar |
 | `ink` | `#E6EBF5` | Text |
-| `muted` | `#A7B2CA` | Secondary text, points a question is worth |
-| `line` | `#2E3A5A` | Borders between rows, empty part of progress bars |
-| `control-border` | `#7482A6` | Borders of inputs and secondary buttons |
+| `muted` | `#A3AAB8` | Secondary text, points a question is worth |
+| `line` | `#22262F` | Borders between rows, empty part of progress bars |
+| `control-border` | `#6F7685` | Borders of inputs and secondary buttons |
 | `primary` | `#2F55D9` | Fill of main buttons and progress bars, with white text |
 | `on-primary` | `#FFFFFF` | Text and icons on `primary` |
 | `primary-text` | `#A3B8FF` | Links, text buttons, active tab, focus ring |
-| `selected` | `#26366B` | Background of selected items and messages |
+| `selected` | `#1A2340` | Background of selected items and messages |
 | `selected-border` | `#7E99F5` | Border of selected items, line above the active tab |
 | `selected-text` | `#CBD7FF` | Numbers and buttons on a blue background |
 | `correction` | `#FF9E8A` | See the rule below |
 | `margin-rule` | `#B9604D` | The red margin line |
-| `paper-line` | `#26314F` | Lines in text answers, every 28 px |
-| `terminal` | `#0A0F1C` | Background of Activity |
+| `paper-line` | `#181B22` | Lines in text answers, every 28 px |
+| `terminal` | `#000000` | Background of Activity |
 | `highlight` | `#FFE88F` | Quoted passage on a source page, with `#131B2E` text |
 | `scrim` | `rgb(5 8 16 / 0.72)` | Darkens the screen behind a sheet such as "Hand in now?" |
 

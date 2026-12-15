@@ -5,22 +5,22 @@
 :root {
   color-scheme: dark;
 
-  --background: #0e1424;
-  --surface: #182036;
+  --background: #000000;
+  --surface: #0d0f14;
   --ink: #e6ebf5;
-  --muted: #a7b2ca;
-  --line: #2e3a5a;
-  --control-border: #7482a6;
+  --muted: #a3aab8;
+  --line: #22262f;
+  --control-border: #6f7685;
   --primary: #2f55d9;
   --on-primary: #ffffff;
   --primary-text: #a3b8ff;
-  --selected: #26366b;
+  --selected: #1a2340;
   --selected-border: #7e99f5;
   --selected-text: #cbd7ff;
   --correction: #ff9e8a;
   --margin-rule: #b9604d;
-  --paper-line: #26314f;
-  --terminal: #0a0f1c;
+  --paper-line: #181b22;
+  --terminal: #000000;
   --highlight: #ffe88f;
   --scrim: rgb(5 8 16 / 0.72);
 

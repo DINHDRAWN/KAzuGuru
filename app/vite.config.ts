@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // The page colour from docs/DESIGN.md (`background`), used for the browser bar and splash screen.
-const BACKGROUND = '#0E1424';
+const BACKGROUND = '#000000';
 
 export default defineConfig({
   plugins: [

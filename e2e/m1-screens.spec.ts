@@ -249,7 +249,7 @@ test.describe('dark theme', () => {
       text: getComputedStyle(document.body).color,
       scheme: getComputedStyle(document.documentElement).colorScheme,
     }));
-    expect(look).toEqual({ background: 'rgb(14, 20, 36)', text: 'rgb(230, 235, 245)', scheme: 'dark' });
+    expect(look).toEqual({ background: 'rgb(0, 0, 0)', text: 'rgb(230, 235, 245)', scheme: 'dark' });
   });
 });
 
@@ -258,7 +258,7 @@ test('installable: manifest with the KAzuGuru icons', async ({ page, request }) 
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(manifestHref).toBeTruthy();
   const manifest = await (await request.get(manifestHref!)).json();
-  expect(manifest).toMatchObject({ name: 'KAzuGuru', display: 'standalone', start_url: '/', background_color: '#0E1424' });
+  expect(manifest).toMatchObject({ name: 'KAzuGuru', display: 'standalone', start_url: '/', background_color: '#000000' });
   const purposes = manifest.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`);
   expect(purposes).toEqual(['192x192 any', '512x512 any', '192x192 maskable', '512x512 maskable']);
 
