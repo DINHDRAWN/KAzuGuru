@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#0E1424;color-scheme:dark}
+a{color:#A3B8FF}a:hover{color:#CBD7FF}
+button,a{cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #A3B8FF;outline-offset:2px}
+@keyframes blink{50%{opacity:0}}.cursor{animation:blink 1.2s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.cursor{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0E1424; color: #E6EBF5; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 16px; line-height: 22px">
+<header style="flex: none; padding: 8px 20px 12px 8px; display: flex; align-items: center; gap: 4px"><a href="Settings.dc.html" aria-label="Back to settings" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #E6EBF5; "><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">Activity</h1></header>
+<main role="log" aria-label="Activity log" tabindex="0" style="flex: 1 1 0; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 16px 16px 24px; background: #0A0F1C; font: 400 13px/20px 'Spline Sans Mono', ui-monospace, Menlo, monospace; display: flex; flex-direction: column; gap: 4px"><div style="color: #A7B2CA"># 2026-12-13</div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">03:00:05</span><span style="flex: none; width: 48px; color: #A3B8FF">server</span><span style="min-width: 0; color: #E6EBF5">backup finished</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">10:26:41</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #E6EBF5">logged in</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">11:02:18</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #E6EBF5">file deleted: Slides 2.pdf</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">22:47:09</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #E6EBF5">data exported</span></div><div style="height: 20px; flex: none"></div><div style="color: #A7B2CA"># 2026-12-14</div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">03:00:04</span><span style="flex: none; width: 48px; color: #A3B8FF">server</span><span style="min-width: 0; color: #FF9E8A">backup failed: drive not connected</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">18:02:31</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #FF9E8A">wrong password</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">18:02:44</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #E6EBF5">logged in</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">21:40:10</span><span style="flex: none; width: 48px; color: #A3B8FF">iphone</span><span style="min-width: 0; color: #E6EBF5">course deleted: Example course 3</span></div><div style="height: 20px; flex: none"></div><div style="color: #A7B2CA"># 2026-12-15</div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">03:00:05</span><span style="flex: none; width: 48px; color: #A3B8FF">server</span><span style="min-width: 0; color: #E6EBF5">backup finished</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">09:12:44</span><span style="flex: none; width: 48px; color: #A3B8FF">laptop</span><span style="min-width: 0; color: #E6EBF5">logged in</span></div><div style="display: flex; gap: 10px"><span style="flex: none; color: #A7B2CA">13:05:02</span><span style="flex: none; width: 48px; color: #A3B8FF">iphone</span><span style="min-width: 0; color: #FF9E8A">sync failed: server not reachable</span></div><div aria-hidden="true" style="width: 9px; height: 18px; margin-top: 2px; background: #E6EBF5" class="cursor"></div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

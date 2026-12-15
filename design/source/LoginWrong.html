@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log in, wrong password</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1424;color-scheme:dark}
+a{color:#A3B8FF}a:hover{color:#CBD7FF}
+button,a{cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #A3B8FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0E1424; color: #E6EBF5; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 16px; line-height: 22px">
+<main style="flex: 1 1 0; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 24px"><header style="flex: none; background-color: #182036; background-image: linear-gradient(to right, transparent 0, transparent 284px, #B9604D 284px, #B9604D 286px, transparent 286px), repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #26314F 27px, #26314F 28px); border: 1px solid #2E3A5A; border-radius: 8px; height: 198px; box-sizing: border-box; padding: 56px 72px 0 16px"><h1 style="margin: 0; font-size: 40px; line-height: 56px; font-weight: 800; letter-spacing: -0.03em">KAzuGuru</h1></header><form style="display: flex; flex-direction: column; gap: 20px"><div style="display: flex; flex-direction: column; gap: 6px"><label for="login" style="font-weight: 600">Login</label><input id="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 14px 0 14px; border: 1px solid #7482A6; border-radius: 8px; background: #182036; font: 500 16px/22px 'Schibsted Grotesk', system-ui, sans-serif; color: #E6EBF5"></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="pw" style="font-weight: 600">Password</label><div style="position: relative"><input id="pw" type="{{ type }}" autocomplete="current-password" aria-invalid="true" aria-describedby="pwerr" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 52px 0 14px; border: 2px solid #FF9E8A; border-radius: 8px; background: #182036; font: 500 16px/22px 'Schibsted Grotesk', system-ui, sans-serif; color: #E6EBF5"><button type="button" aria-label="{{ label }}" onClick="{{ toggle }}" style="position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; background: transparent; color: #A7B2CA; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"></path><circle cx="12" cy="12" r="2.500"></circle></svg></button></div><div id="pwerr" role="alert" style="display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; color: #FF9E8A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.500v5.500M12 16.500h.01"></path></svg>Wrong login or password</div></div><a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 8px; font: 600 16px/20px 'Schibsted Grotesk', system-ui, sans-serif; text-decoration: none; background: #2F55D9; color: #FFFFFF; border: 1px solid #2F55D9; min-height: 56px; font-size: 18px;">Log in</a></form><p style="margin: 0; font-size: 14px; line-height: 20px; color: #A7B2CA">Forgotten? Set a new password on your mini PC.</p></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { show: false }; }
+  renderVals() {
+    const show = this.state.show;
+    return { type: show ? 'text' : 'password', label: show ? 'Hide password' : 'Show password', toggle: () => this.setState({ show: !show }) };
+  }
+}
+</script>
+</body>
+</html>

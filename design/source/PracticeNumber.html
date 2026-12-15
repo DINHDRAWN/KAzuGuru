@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Practice, number</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+<style>
+body{margin:0;background:#0E1424;color-scheme:dark}
+a{color:#A3B8FF}a:hover{color:#CBD7FF}
+button,a{cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #A3B8FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0E1424; color: #E6EBF5; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 16px; line-height: 22px">
+<header style="flex: none; padding: 8px 20px 0 8px; display: flex; align-items: center; gap: 4px"><a href="Course.dc.html" aria-label="Stop practice" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: #E6EBF5; "><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 6l12 12M18 6L6 18"/></svg></a><div style="flex: 1 1 0; height: 8px; border-radius: 4px; background: #2E3A5A; overflow: hidden"><div style="width: 42%; height: 8px; background: #2F55D9"></div></div><span style="padding-left: 12px; font: 600 15px/20px 'Spline Sans Mono', ui-monospace, monospace">5/12</span></header><main style="flex: 1 1 0; min-height: 0; padding: 12px 20px 0; display: flex; flex-direction: column; gap: 14px"><div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 14px; line-height: 20px; color: #A7B2CA">Example topic</span><span style="font: 600 15px/20px 'Spline Sans Mono', ui-monospace, monospace; color: #A7B2CA">2 points</span></div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">How many tokens are left for the answer?</h1><p style="margin: 0; line-height: 23px">A model has a context window of 8,000 tokens. The instructions use 500 tokens and the slides use 6,000.</p>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="num" style="font-size: 15px; line-height: 20px; font-weight: 600">Result</label><div style="display: flex; align-items: center; gap: 12px"><input id="num" inputmode="decimal" type="text" value="1500" style="flex: 1 1 0; min-width: 0; height: 56px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7482A6; border-radius: 8px; background: #182036; font: 600 22px/28px 'Spline Sans Mono', ui-monospace, monospace; color: #E6EBF5"><span style="color: #A7B2CA">tokens</span></div></div>
+<div style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px"><label for="work" style="font-size: 15px; line-height: 20px; font-weight: 600">Working, not graded</label><textarea id="work" style="flex: 1 1 0; min-height: 0; box-sizing: border-box; width: 100%; resize: none; padding: 4px 14px; border: 1px solid #7482A6; border-radius: 8px; background-color: #182036; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #26314F 27px, #26314F 28px); font: 500 15px/28px 'Spline Sans Mono', ui-monospace, monospace; color: #E6EBF5">8000 − 500 − 6000</textarea></div></main><footer style="flex: none; padding: 12px 20px 28px; display: flex; gap: 8px"><button type="button"  style="display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 8px; font: 600 16px/20px 'Schibsted Grotesk', system-ui, sans-serif; text-decoration: none; background: #2F55D9; color: #FFFFFF; border: 1px solid #2F55D9; flex: 1 1 0;">Check answer</button></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
