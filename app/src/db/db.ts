@@ -1,15 +1,30 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { newId, nowIso, type OutboxEntry, type SyncedTable } from '@kazuguru/shared';
+import { newId, nowIso, stamp, type ActivityEntry, type FieldTimes, type OutboxEntry, type SyncedTable } from '@kazuguru/shared';
 import type { Course, Topic } from '@kazuguru/shared';
+
+/** Small facts about this device and its connection, stored as key/value rows. */
+export interface MetaRow {
+  key: string;
+  value: unknown;
+}
+
+/** The fields of each table that carry a change time (SPEC, Data model: field_times). */
+export const STAMPED_FIELDS = {
+  courses: ['created_at', 'name', 'language', 'exam_date', 'archived', 'deleted_at'],
+  topics: ['created_at', 'course_id', 'name', 'position', 'deleted_at'],
+  activity: ['created_at', 'event', 'is_problem', 'detail', 'happened_at'],
+} as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
  * The local database. Screens read from and write to it, never to the server (rule 1).
- * Later milestones add tables with new Dexie versions; existing data stays.
+ * New versions add tables or fields; existing data stays.
  */
 export class KazuguruDb extends Dexie {
   courses!: EntityTable<Course, 'id'>;
   topics!: EntityTable<Topic, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
+  activity!: EntityTable<ActivityEntry, 'id'>;
+  meta!: EntityTable<MetaRow, 'key'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -18,10 +33,61 @@ export class KazuguruDb extends Dexie {
       topics: 'id, course_id, [course_id+position]',
       outbox: '++seq, change_id, table, record_id',
     });
+    // Milestone 2: change times per field, the activity log and sync state.
+    this.version(2)
+      .stores({
+        activity: 'id, happened_at',
+        meta: 'key',
+      })
+      .upgrade(async (tx) => {
+        const device = deviceId();
+        for (const table of ['courses', 'topics'] as const) {
+          await tx
+            .table(table)
+            .toCollection()
+            .modify((record: Course | Topic) => {
+              if (record.field_times) return;
+              const time = stamp(record.updated_at, device);
+              record.field_times = Object.fromEntries(STAMPED_FIELDS[table].map((f) => [f, time]));
+            });
+        }
+      });
   }
 }
 
 export const db = new KazuguruDb();
+
+const DEVICE_ID_KEY = 'kazuguru-device-id';
+let memoryDeviceId: string | null = null;
+
+/**
+ * This device's id. It is kept outside the database, so it stays the same after logging out and
+ * the device keeps its name, such as "laptop", on the server.
+ */
+export function deviceId(): string {
+  try {
+    const stored = globalThis.localStorage?.getItem(DEVICE_ID_KEY);
+    if (stored) return stored;
+    const id = newId();
+    globalThis.localStorage?.setItem(DEVICE_ID_KEY, id);
+    if (globalThis.localStorage) return id;
+  } catch {
+    // No localStorage (tests): fall through.
+  }
+  memoryDeviceId ??= newId();
+  return memoryDeviceId;
+}
+
+/** The time and stamp for a change made now on this device. */
+export function changeTime(): { now: string; stamp: string } {
+  const now = nowIso();
+  return { now, stamp: stamp(now, deviceId()) };
+}
+
+/** Field times for the given fields, all changed at `changeStamp`. */
+export function stamps(fields: Iterable<string>, changeStamp: string): FieldTimes {
+  return Object.fromEntries([...fields].map((f) => [f, changeStamp]));
+}
 
 /** Adds the outbox entry for one change. Call only inside a transaction that includes `outbox`. */
 export async function recordChange(
@@ -32,6 +98,14 @@ export async function recordChange(
   changedAt: string,
 ): Promise<void> {
   await db.outbox.add({ change_id: newId(), table, record_id: recordId, op, fields, changed_at: changedAt });
+}
+
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  return (await db.meta.get(key))?.value as T | undefined;
+}
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  await db.meta.put({ key, value });
 }
 
 export { nowIso };

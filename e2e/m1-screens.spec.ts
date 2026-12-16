@@ -1,5 +1,6 @@
 /** Milestone 1 screens: navigation, empty states, courses (C1) and topics (C4). Test data lives only here. */
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const topicItems = (page: Page) => page.getByRole('list', { name: /Topics of/ }).getByRole('listitem');
@@ -38,7 +39,7 @@ test.describe('first start', () => {
 
     await nav(page).getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-    await expect(page.getByText('Not set up yet')).toBeVisible();
+    await expect(page.getByText('Mini PC, connected')).toBeVisible();
     await expect(page.getByText(/Storage on this (phone|tablet|device)/)).toBeVisible();
     await expect(page.getByText(/\d+(\.\d)? MB/)).toBeVisible();
   });
@@ -226,17 +227,8 @@ test('buttons of later milestones explain that they are not available yet', asyn
   await expect(page.getByText('Adding material is not available yet.')).toBeVisible();
 
   await page.goto('/settings');
-  const checks: [string, RegExp][] = [
-    ['AI spending', /AI spending is not available yet/],
-    ['Activity', /activity log is not available yet/],
-    ['Export', /Export is not available yet/],
-    ['Log out', /There is no account yet/],
-    ['Delete', /There is no account yet/],
-  ];
-  for (const [button, text] of checks) {
-    await page.getByRole('button', { name: button, exact: true }).click();
-    await expect(page.getByRole('button', { name: button, exact: true })).toHaveAccessibleDescription(text);
-  }
+  await page.getByRole('button', { name: 'AI spending' }).click();
+  await expect(page.getByRole('button', { name: 'AI spending' })).toHaveAccessibleDescription(/AI spending is not available yet/);
 });
 
 test.describe('dark theme', () => {

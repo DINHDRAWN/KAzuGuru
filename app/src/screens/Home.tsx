@@ -1,11 +1,28 @@
 import { Link } from 'react-router';
+import { OfflineIcon } from '../components/Icons.tsx';
 import { TabScreen } from '../components/Screens.tsx';
 import { useCourses } from '../db/hooks.ts';
+import { useServerState, useWaiting } from '../sync/hooks.ts';
 import { examsForHome, formatDateWithWeekday, todayLocal } from '../lib/dates.ts';
 
 export function Home() {
   const courses = useCourses();
+  const server = useServerState();
+  const waiting = useWaiting();
   if (!courses) return null;
+
+  // The number of waiting changes shows only while the server cannot be reached (SPEC, Screens).
+  const showWaiting = server?.status === 'away' && (waiting?.count ?? 0) > 0;
+  const waitingAction = showWaiting ? (
+    <Link
+      to="/sync"
+      className="waiting-button"
+      aria-label={`${waiting!.count} ${waiting!.count === 1 ? 'change is' : 'changes are'} waiting for the server`}
+    >
+      <OfflineIcon />
+      {waiting!.count} waiting
+    </Link>
+  ) : undefined;
 
   // Before the first course: only "Add your first course" and empty sections (SPEC, Screens).
   const firstStart = courses.length === 0;
@@ -13,7 +30,7 @@ export function Home() {
   const anyDated = exams.some((e) => e.daysLeft !== null);
 
   return (
-    <TabScreen title="Home" tagline={firstStart}>
+    <TabScreen title="Home" tagline={firstStart} action={waitingAction}>
       {firstStart ? (
         <section className="hero" aria-labelledby="hero-title">
           <h2 id="hero-title" className="hero-title">

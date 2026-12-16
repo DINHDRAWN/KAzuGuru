@@ -97,8 +97,8 @@ describe('C4 topics', () => {
     await restoreTopic(a.id);
     const entries = await db.outbox.where('seq').above(start).toArray();
     expect(entries.map((e) => [e.op, Object.keys(e.fields).sort().join(',')])).toEqual([
-      ['create', 'course_id,created_at,deleted_at,name,position,updated_at,user_id'],
-      ['create', 'course_id,created_at,deleted_at,name,position,updated_at,user_id'],
+      ['create', 'course_id,created_at,name,position'],
+      ['create', 'course_id,created_at,name,position'],
       ['update', 'name'],
       ['update', 'position'],
       ['update', 'position'],

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
+import { createTestAccount, logIn } from './fixtures.ts';
 
 const DIST = join('app', 'dist');
 let server: PreviewServer | null = null;
@@ -48,9 +49,9 @@ async function start(page: Page, port: number) {
     configFile: 'app/vite.config.ts',
     logLevel: 'silent',
     build: { outDir: dir },
-    preview: { port, strictPort: true },
+    preview: { port, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3100' } },
   });
-  await page.goto(`http://localhost:${port}/`);
+  await logIn(page, await createTestAccount(), `http://localhost:${port}/`);
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? 'none')).toBe('activated');
   await expect(build(page)).toHaveAttribute('content', '1');
 }

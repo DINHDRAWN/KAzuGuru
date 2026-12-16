@@ -1,0 +1,52 @@
+# KAzuGuru on one machine: the server (with the app) and its database.
+# Settings come from .env (copy .env.example). Both containers start again by themselves
+# after a restart or a power cut.
+#
+#   docker compose up -d --build        start or update
+#   docker compose logs -f server       watch the server
+#   docker compose down                 stop (data stays)
+
+name: kazuguru
+
+services:
+  db:
+    image: postgres:19-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kazuguru
+      POSTGRES_USER: kazuguru
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kazuguru -d kazuguru']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kazuguru:${POSTGRES_PASSWORD}@db:5432/kazuguru
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      BACKUP_REPOSITORY: ${BACKUP_REPOSITORY:-/backups/kazuguru}
+      BACKUP_PASSWORD: ${BACKUP_PASSWORD:?Set BACKUP_PASSWORD in .env}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      TZ: ${TZ:-Europe/Berlin}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      # Only reachable from this machine. On the mini PC, Tailscale Serve makes it reachable
+      # in the private network with HTTPS.
+      - 127.0.0.1:${PORT:-3000}:3000
+    volumes:
+      - ${FILES_DIR:-./data/files}:/data/files
+      - ${BACKUP_DIR:-./backups}:/backups
+
+volumes:
+  db-data:

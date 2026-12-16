@@ -10,56 +10,81 @@ A private study app that answers questions from your own course files and create
 
 | Milestone | State |
 |---|---|
-| 1. Offline shell | Built: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
-| 2–7 | Not started. Their buttons are visible and say that they are not available yet. |
+| 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
+| 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
+| 3–7 | Not started. Their buttons are visible and say that they are not available yet. |
 
 ## Needs
 
 - Node.js 24 or newer, npm 11 or newer
-- For the end-to-end tests: Chromium for Playwright (`npx playwright install chromium`, once)
+- Docker Desktop (Windows, Mac) or Docker Engine with Compose (Linux)
+- For the browser tests: Chromium for Playwright (`npx playwright install chromium`, once)
 
-## Commands
+## Run KAzuGuru on this computer
 
 All commands run in this folder.
+
+1. **Settings, once:** copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `SESSION_SECRET` and `BACKUP_PASSWORD` with long random values, for example from `openssl rand -hex 32`. Never commit `.env`. Keep `BACKUP_PASSWORD` somewhere safe as well: without it the backups cannot be read.
+2. **Start:** `docker compose up -d --build`. The server and its database start, and start again by themselves after a restart of the computer.
+3. **Backup repository, once:** `docker compose exec server npm run backup -- init`
+4. **Your account, once:** `docker compose exec server npm run account`. It asks for a login name and a password.
+5. **Open** http://localhost:3000 in Chrome or Edge, log in, and install the app with the icon in the address bar.
+
+| What | Command |
+|---|---|
+| Update after a code change | `docker compose up -d --build` |
+| Stop (data stays) | `docker compose down` |
+| Server log | `docker compose logs -f server` |
+| Set a new password | `docker compose exec server npm run account`. Every device then asks for it the next time it reaches the server. |
+| Back up now | `docker compose exec server npm run backup -- run` (also runs every night at 03:00) |
+| Restore into an empty database | `docker compose exec server npm run backup -- restore --database NAME` (add `--files` for uploaded files) |
+
+Backups are encrypted with restic and kept as 7 daily, 4 weekly and 12 monthly copies in `BACKUP_DIR` (default `backups/`). Every backup, and every failed one, appears under Settings › Activity.
+
+A phone cannot use this yet: it needs HTTPS, which Tailscale Serve on the mini PC provides (next step of milestone 2).
+
+## Develop
 
 | What | Command |
 |---|---|
 | Install | `npm install` |
-| Run while developing | `npm run dev`, then open http://localhost:5173 |
-| Build the installable app | `npm run build` (output in `app/dist`) |
-| Run the built app | `npm run preview`, then open http://localhost:4173 |
+| App with hot reload | `npm run dev`, then http://localhost:5173 (needs the server from Docker on port 3000) |
 | Type check | `npm run typecheck` |
-| Unit tests (Vitest) | `npm test` |
-| End-to-end tests (Playwright) | `npm run test:e2e`; the report is in `playwright-report/` |
+| Unit tests (app and shared) | `npm test` |
+| Server tests (real Postgres in Docker) | `npm run test:server` |
+| Browser tests (Playwright, Docker test stack) | `npm run test:e2e`; the report is in `playwright-report/` |
 | Everything | `npm run test:all` |
 
-The development server does not register the offline service worker. To try offline use, use `npm run build` and `npm run preview`.
+The server and browser tests start their own Docker stack, `kazuguru-test` (`compose.test.yaml`, settings in `e2e/test.env`), on ports 3100 and 5433. It has its own database volume and backup folder (`data/test-backups`), so tests never touch your data. Remove it with `docker compose -p kazuguru-test down -v`.
 
-## Open the app on your laptop
+The development server does not register the offline service worker. To try offline use, use the app from http://localhost:3000.
 
-1. `npm run build`, then `npm run preview`.
-2. Open http://localhost:4173 in Chrome or Edge.
-3. Click the install icon at the right of the address bar (or menu › Install KAzuGuru). The app opens in its own window and appears in the Start menu.
-4. From now on it also opens without internet, and without `npm run preview` running. Your courses are stored in the browser on this laptop.
+## Tests
 
-A phone needs HTTPS to install the app. That comes with Tailscale in milestone 2.
-
-### New versions
-
-After `npm run build`, the app picks up the new version by itself: straight away when you open it, or at your next change of screen if you are already using it, so nothing you are typing is lost. An open app looks for a new version whenever it comes back to the foreground.
-
-## Tests for milestone 1
-
-- `e2e/m1-done-when.spec.ts` is the "Done when" check: the app is installed once, then its server is shut down and the browser is offline; the app opens, a course with topics is created, the browser is closed and started again, and the course and its topics are still there.
-- `e2e/app-update.spec.ts` checks that a new version is picked up by itself, without losing typed text.
-- `e2e/m1-screens.spec.ts` covers the screens, C1 (courses), C4 (topics with Undo), the notes on later features, the dark theme and the install manifest.
-- `app/src/**/*.test.ts` and `shared/src/**/*.test.ts` cover the local database, the outbox, dates and the design rules (no colour values outside `app/src/styles/tokens.css`, icons equal to `design/icons`).
+- **Milestone 1, "Done when":** `e2e/m1-done-when.spec.ts`. The app is installed and logged in once, then its server is shut down and the browser is offline. The app opens, a course with topics is created, the browser is closed and started again, and everything is still there.
+- **Milestone 2, "Done when":** `e2e/m2-done-when.spec.ts`. A phone and a laptop browser on one account:
+  - A course created offline on the phone appears on the laptop after reconnecting, exactly once, with nothing pressed on the laptop.
+  - Of two edits to the same name, the newest wins, in both orders.
+  - A failed sync and a failed backup appear in red in Activity.
+  - A backup restores into an empty database and matches the original.
+- `e2e/m2-account.spec.ts`: wrong password, staying logged in, a new password set while offline, logging out with waiting changes, the live activity log, export, account deletion.
+- `e2e/m1-screens.spec.ts`, `e2e/app-update.spec.ts`: the screens of milestone 1, the dark theme, the manifest, and updates to a new app version.
+- `server/src/app.test.ts`:
+  - login, sessions and device names
+  - every route needs a login
+  - the sync rules, including duplicates and a device clock in the future
+  - the 90-day log cleanup
+  - nothing private in the server log
+- `shared/src/*.test.ts`, `app/src/**/*.test.ts`: merging, the outbox, the local database, dates, and the design rules.
 
 ## Structure
 
 - `app/`: the web app (React, TypeScript, Vite, vite-plugin-pwa, Dexie)
-- `shared/`: record types and validation used by app and, from milestone 2, the server
-- `server/`: from milestone 2
+  - `src/sync/`: sends the outbox, fetches changes, retries, live updates
+- `server/`: Node.js and TypeScript (run directly by Node), Fastify, Postgres; `Dockerfile` with restic and pg_dump
+  - `src/cli/`: the commands for the account and backups
+- `shared/`: record types, sync rules and request checks used by app and server
+- `compose.yaml`: server and database; `compose.test.yaml`: the test stack
 - `e2e/`: Playwright tests
 - `docs/`, `design/`: specification and design
 
@@ -67,15 +92,5 @@ The app icons in `app/public/icons` are copies of `design/icons`; a test checks 
 
 ## Needed later
 
-- Milestone 2: a mini PC with Docker and Tailscale, and a place for backups
-- Milestone 3: an API key from the AI provider, with a spending limit set in its console
-
-Copy `.env.example` to `.env` for these values. Never commit `.env`.
-
-## Deploy
-
-Until milestone 2 there is nothing to deploy: the app runs from `npm run preview` on the laptop. Milestone 2 adds the Docker setup for the mini PC.
-
-## Known
-
-- `npm audit` reports moderate issues in `glob` and `minimatch` inside `workbox-build`. They only run while building and never reach the app. The suggested fix is a downgrade of vite-plugin-pwa, so it is not applied.
+- The rest of milestone 2: the mini PC with Debian 12, Docker and Tailscale, and a backup drive or cloud store. `docs/SETUP.md` follows with that step.
+- Milestone 3: an API key from the AI provider, with a spending limit set in its console.

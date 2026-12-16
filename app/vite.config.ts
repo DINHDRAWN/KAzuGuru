@@ -36,6 +36,8 @@ export default defineConfig({
         // The whole app, its fonts and icons are stored on the device, so it opens offline.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',
+        // The API is never answered from the offline copy.
+        navigateFallbackDenylist: [/^\/api\//],
         // The first install takes over the open page at once, so it works offline right away.
         clientsClaim: true,
         cleanupOutdatedCaches: true,
@@ -44,5 +46,9 @@ export default defineConfig({
   ],
   build: {
     target: 'es2023',
+  },
+  // `npm run dev` talks to the server started with `npm start` or Docker.
+  server: {
+    proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } },
   },
 });

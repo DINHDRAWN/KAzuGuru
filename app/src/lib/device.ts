@@ -1,7 +1,10 @@
-export type DeviceKind = 'phone' | 'tablet' | 'device';
+import type { DeviceKind } from '@kazuguru/shared';
+
+/** How the interface refers to this device: "Storage on this phone". */
+export type DeviceWord = 'phone' | 'tablet' | 'device';
 
 /** What to call this device in the interface, from its type (the user is not asked). */
-export function deviceKind(userAgent = navigator.userAgent, touchPoints = navigator.maxTouchPoints): DeviceKind {
+export function deviceKind(userAgent = navigator.userAgent, touchPoints = navigator.maxTouchPoints): DeviceWord {
   if (/iPhone|iPod/.test(userAgent) || (/Android/.test(userAgent) && /Mobile/.test(userAgent))) return 'phone';
   // iPads report themselves as a Mac, but have a touch screen.
   if (/iPad|Android/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)) return 'tablet';
@@ -32,4 +35,15 @@ export async function requestPersistentStorage(): Promise<void> {
   } catch {
     // Not supported or refused: the app still works, the data is just less protected.
   }
+}
+
+/** The kind of this device, which names it in the activity log (L4), for example "iphone". */
+export function deviceType(
+  userAgent = navigator.userAgent,
+  touchPoints = navigator.maxTouchPoints,
+): DeviceKind {
+  if (/iPhone|iPod/.test(userAgent)) return 'iphone';
+  if (/iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)) return 'ipad';
+  if (/Android/.test(userAgent)) return 'android';
+  return 'laptop';
 }

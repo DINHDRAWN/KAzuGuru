@@ -13,6 +13,7 @@ function course(name: string, exam_date: string | null, extra: Partial<Course> =
     language: 'material',
     exam_date,
     archived: false,
+    field_times: {},
     ...extra,
   };
 }

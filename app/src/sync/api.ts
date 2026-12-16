@@ -1,0 +1,83 @@
+import type { LoginRequest, OutboxEntry, PullResponse, PushResponse, SessionInfo } from '@kazuguru/shared';
+
+/** The server could not be reached, or did not answer properly. */
+export class ServerAwayError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'ServerAwayError';
+  }
+}
+
+/** The server needs a (new) login: the session ended, for example after a new password (G3). */
+export class LoginRequiredError extends Error {
+  constructor() {
+    super('login required');
+    this.name = 'LoginRequiredError';
+  }
+}
+
+export class WrongLoginError extends Error {
+  constructor() {
+    super('wrong login or password');
+    this.name = 'WrongLoginError';
+  }
+}
+
+const TIMEOUT_MS = 15_000;
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      ...init,
+      headers: init.body ? { 'content-type': 'application/json', ...init.headers } : init.headers,
+    });
+  } catch {
+    throw new ServerAwayError('server not reachable');
+  }
+  if (response.status === 401) throw new LoginRequiredError();
+  if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
+  try {
+    return (await response.json()) as T;
+  } catch {
+    // For example a captive portal or proxy page instead of the server.
+    throw new ServerAwayError('server not reachable');
+  }
+}
+
+export const api = {
+  async login(request: LoginRequest): Promise<SessionInfo> {
+    try {
+      return await call<SessionInfo>('/api/login', { method: 'POST', body: JSON.stringify(request) });
+    } catch (error) {
+      if (error instanceof LoginRequiredError) throw new WrongLoginError();
+      throw error;
+    }
+  },
+  logout: () => call<{ ok: true }>('/api/logout', { method: 'POST', body: '{}' }),
+  deleteAccount: (login: string) => call<{ ok: true }>('/api/account/delete', { method: 'POST', body: JSON.stringify({ login }) }),
+  push: (entries: OutboxEntry[]) =>
+    call<PushResponse>('/api/sync/push', {
+      method: 'POST',
+      body: JSON.stringify({ entries: entries.map(({ seq: _seq, ...entry }) => entry) }),
+    }),
+  pull: (after: string) => call<PullResponse>(`/api/sync/pull?after=${encodeURIComponent(after)}`),
+
+  /**
+   * The last quick try when the user leaves the app (sync rule 3). It may still be sent after the
+   * page has gone; nothing depends on it, because sending a change twice has no effect.
+   */
+  pushOnLeave(entries: OutboxEntry[]): void {
+    const body = JSON.stringify({ entries: entries.map(({ seq: _seq, ...entry }) => entry) });
+    if (body.length > 60_000) return;
+    fetch('/api/sync/push', {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: { 'content-type': 'application/json' },
+      body,
+    }).catch(() => {});
+  },
+};

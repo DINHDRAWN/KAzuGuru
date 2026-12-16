@@ -48,3 +48,18 @@ export function examsForHome(courses: Course[], today: string): HomeExam[] {
   const undated = active.filter((c) => c.exam_date === null).map((course) => ({ course, daysLeft: null }));
   return [...dated, ...undated];
 }
+
+/** "13:05" in local time. */
+export function formatClock(iso: string, seconds = false): string {
+  const d = new Date(iso);
+  const parts = [d.getHours(), d.getMinutes(), ...(seconds ? [d.getSeconds()] : [])];
+  return parts.map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+/** "today, 13:05", "yesterday, 21:40" or "2 Feb 2027, 09:00", in local time. */
+export function formatWhen(iso: string, now = new Date()): string {
+  const day = todayLocal(new Date(iso));
+  const diff = daysBetween(day, todayLocal(now));
+  const dayText = diff === 0 ? 'today' : diff === 1 ? 'yesterday' : formatDate(day);
+  return `${dayText}, ${formatClock(iso)}`;
+}

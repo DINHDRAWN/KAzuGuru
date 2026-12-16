@@ -1,0 +1,70 @@
+/**
+ * Checks of everything a device sends to the server. Used by the server; the app only needs the
+ * types, so this file (and zod) stays out of the app.
+ */
+import { z } from 'zod';
+import { DEVICE_EVENTS, PUSH_LIMIT, type DeviceEvent } from './sync.ts';
+import { COURSE_LANGUAGES, DEVICE_KINDS, type SyncedTable } from './types.ts';
+import { isDateOnly, NAME_MAX_LENGTH } from './validation.ts';
+
+const iso = z.iso.datetime({ offset: true });
+const name = z.string().trim().min(1).max(NAME_MAX_LENGTH);
+const dateOnly = z.string().refine(isDateOnly, 'Not a date');
+
+/** For each table: the fields a device may set, and their checks. */
+export const WRITABLE_FIELDS = {
+  courses: z
+    .object({
+      created_at: iso,
+      name,
+      language: z.enum(COURSE_LANGUAGES),
+      exam_date: dateOnly.nullable(),
+      archived: z.boolean(),
+      deleted_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
+  topics: z
+    .object({
+      created_at: iso,
+      course_id: z.uuid(),
+      name,
+      position: z.number().finite(),
+      deleted_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
+  activity: z
+    .object({
+      created_at: iso,
+      event: z.enum(Object.keys(DEVICE_EVENTS) as [DeviceEvent, ...DeviceEvent[]]),
+      is_problem: z.boolean(),
+      detail: z.string().max(NAME_MAX_LENGTH).nullable(),
+      happened_at: iso,
+    })
+    .partial()
+    .strict(),
+} satisfies Record<SyncedTable, z.ZodType>;
+
+export const outboxEntrySchema = z.object({
+  change_id: z.uuid(),
+  table: z.enum(['courses', 'topics', 'activity']),
+  record_id: z.uuid(),
+  op: z.enum(['create', 'update']),
+  fields: z.record(z.string(), z.unknown()),
+  changed_at: iso,
+});
+
+export const pushRequestSchema = z.object({
+  entries: z.array(outboxEntrySchema).max(PUSH_LIMIT),
+});
+export type PushRequest = z.infer<typeof pushRequestSchema>;
+
+export const loginRequestSchema = z.object({
+  login: z.string().trim().min(1).max(200),
+  password: z.string().min(1).max(1000),
+  device: z.object({ id: z.uuid(), kind: z.enum(DEVICE_KINDS) }),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const deleteAccountRequestSchema = z.object({ login: z.string().min(1).max(200) });

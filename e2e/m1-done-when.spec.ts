@@ -2,16 +2,17 @@
  * Milestone 1, "Done when" (SPEC, Build milestones):
  * With the internet off, the app opens, and a new course with topics survives a restart.
  *
- * The app is installed once from its own server. Then that server is shut down and the browser
- * is offline, so nothing can come from the network. The browser is closed and started again on
- * the same profile, which is a restart of the app.
+ * The app is installed and logged in once, from a server of its own that forwards the API to the
+ * test stack. Then that server is shut down and the browser is offline, so nothing can come from
+ * the network. The browser is closed and started again on the same profile: a restart of the app.
  */
-import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
+import { createTestAccount, logIn } from './fixtures.ts';
 
 const VIEWPORT = { width: 390, height: 844 };
 
@@ -53,18 +54,18 @@ test('M1 done when: offline, the app opens and a new course with topics survives
   const ORIGIN = `http://localhost:${PORT}`;
   // A short path: on Windows, Chromium's service worker files fail inside deep folders.
   profile = mkdtempSync(join(tmpdir(), 'kazuguru-profile-'));
+  const account = await createTestAccount();
 
-  // 1. Online once: open the app from its server, which installs it on the device.
+  // 1. Online once: open the app, which installs it on the device, and log in.
   server = await preview({
     root: 'app',
     configFile: 'app/vite.config.ts',
     logLevel: 'silent',
-    preview: { port: PORT, strictPort: true },
+    preview: { port: PORT, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3100' } },
   });
   context = await chromium.launchPersistentContext(profile, { viewport: VIEWPORT });
   let page = context.pages()[0] ?? (await context.newPage());
-  await page.goto(ORIGIN);
-  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+  await logIn(page, account, ORIGIN);
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? 'none'), {
       message: 'the service worker installs the app and takes control',
@@ -122,7 +123,7 @@ test('M1 done when: offline, the app opens and a new course with topics survives
   await page.getByRole('link', { name: 'Edit topics' }).click();
   await expect(page.getByRole('list', { name: /Topics of/ }).getByRole('listitem')).toHaveText(expected);
 
-  // A deep link opens offline as well.
+  // A direct link opens offline as well.
   await page.goto(topicsUrl);
   await expect(page.getByRole('list', { name: /Topics of/ }).getByRole('listitem')).toHaveText(expected);
 });

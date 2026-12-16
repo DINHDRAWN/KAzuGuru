@@ -1,6 +1,6 @@
 # KAzuGuru specification
 
-Version of 15 December 2026, 23:50. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
+Version of 16 December 2026, with the data model changes agreed for milestone 2. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
 
 ## Summary
 
@@ -224,7 +224,7 @@ The app is one web codebase with a small server. The screens never wait for the 
 
 ## Data model
 
-Fourteen tables hold everything. All except devices, jobs, ai_usage and activity also exist on the device; activity entries wait there only until they are sent. Each has an id created where the record is created, a user_id, created_at, updated_at and deleted_at.
+Fifteen tables hold everything. All except accounts, devices, jobs and ai_usage also exist on the device. The device keeps a read-only copy of the activity log, so the Activity screen reads the local database like every other screen; its own entries wait there until they are sent. Each table has an id created where the record is created, a user_id, created_at, updated_at and deleted_at. Every table that is synced also has field_times, the time of the last change of each field, so the newest change can win field by field.
 
 | Table | Holds | Important fields |
 |---|---|---|
@@ -238,16 +238,18 @@ Fourteen tables hold everything. All except devices, jobs, ai_usage and activity
 | exam_runs | One sitting of a mock exam | exam_id, started_at, draft_answers, handed_in_at |
 | attempts | One answer to one exercise | exercise_id, exam_run_id, answer, photo_path, self_score, ai_score, override_score, feedback, grading_status |
 | messages | Questions and answers in Ask | course_id, role, text, material_ids, sources (number, page_id, quote), saved |
-| devices | One phone or laptop | name, last_seen_at |
+| accounts | The single account | login, password_hash, password_set_at |
+| devices | One phone or laptop | name, kind, session_hash, last_seen_at |
 | jobs | Server work in progress | kind, status, progress, error |
 | ai_usage | Cost of each AI call | purpose, model, input_tokens, output_tokens, cost |
-| activity | One event in the activity log | event, is_problem, device_id (empty for the server), detail, happened_at |
+| activity | One event in the activity log | event, is_problem, device_id (empty for the server), device_name, detail, happened_at |
 
 - grading_status is one of graded_on_device, self_graded, waiting_for_ai or graded_by_ai.
 - During a mock exam, answers are saved in draft_answers and become attempts when the exam is handed in. The answer in an attempt is then fixed. Only the score, feedback and grading status can be added later.
 - The score that counts is override_score, then ai_score, then the device or self score.
 - The repetition queue is calculated from attempts, not stored, so it cannot get out of step.
 - The outbox exists only on the device.
+- A field's time is the device time of the change, followed by the device id to decide between two changes in the same millisecond. The server limits a time that lies in the future to its own time, so a device with a wrong clock cannot win every change.
 
 ## AI design
 

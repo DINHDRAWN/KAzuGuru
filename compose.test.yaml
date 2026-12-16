@@ -1,0 +1,7 @@
+# Test stack, used by the server tests and Playwright (see e2e/stack.ts):
+#   docker compose -p kazuguru-test --env-file e2e/test.env -f compose.yaml -f compose.test.yaml up -d --build --wait
+# Its own project name, so it has its own database volume and never touches your data.
+services:
+  db:
+    ports:
+      - 127.0.0.1:${TEST_DB_PORT:-5433}:5432

@@ -8,17 +8,12 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://localhost:4173',
+    // The Docker test stack (compose.test.yaml): the server with the app, as on the mini PC.
+    baseURL: 'http://localhost:3100',
     // The phone size the screens are designed for (DESIGN.md, Layout).
     viewport: { width: 390, height: 844 },
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium' }],
-  // The production build, with its service worker, as it is installed on a device.
-  webServer: {
-    command: 'npm run build && npm run preview',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  globalSetup: './e2e/global-setup.ts',
 });

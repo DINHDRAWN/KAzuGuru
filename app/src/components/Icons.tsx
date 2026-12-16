@@ -77,3 +77,43 @@ export const AlertIcon = (p: P) => (
     <path d="M12 7v6M12 16.5v.5" />
   </Icon>
 );
+export const EyeIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+    <circle cx="12" cy="12" r="2.5" />
+  </Icon>
+);
+export const EyeOffIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M4 4l16 16M10.6 6.1A9.6 9.6 0 0 1 12 6c5.5 0 9 6 9 6a15 15 0 0 1-2.7 3.3M6.3 7.8A15 15 0 0 0 3 12s3.5 6 9 6a8.6 8.6 0 0 0 4-1" />
+  </Icon>
+);
+export const OfflineIcon = (p: P) => (
+  <Icon size={18} {...p}>
+    <path d="M4 4l16 16M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 5-2.7M14.5 9.5A10 10 0 0 1 19 12M12 19h.01" />
+  </Icon>
+);
+export const PhoneIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="7" y="3" width="10" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </Icon>
+);
+export const LaptopIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="5" y="5" width="14" height="10" rx="1.5" />
+    <path d="M3 19h18" />
+  </Icon>
+);
+export const ServerIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="4" y="4" width="16" height="7" rx="1.5" />
+    <rect x="4" y="13" width="16" height="7" rx="1.5" />
+    <path d="M8 7.5h.01M8 16.5h.01" />
+  </Icon>
+);
+export const RetryIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <path d="M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4" />
+  </Icon>
+);

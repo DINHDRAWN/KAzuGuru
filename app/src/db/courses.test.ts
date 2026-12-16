@@ -111,7 +111,29 @@ describe('outbox (sync rule 2)', () => {
     const before = await db.outbox.count();
     await deleteCourse(course.id);
     const after = await db.outbox.where('seq').above(before).toArray();
-    expect(after).toHaveLength(3);
-    expect(after.every((e) => e.op === 'update' && typeof e.fields.deleted_at === 'string')).toBe(true);
+    const deletions = after.filter((e) => e.table !== 'activity');
+    expect(deletions).toHaveLength(3);
+    expect(deletions.every((e) => e.op === 'update' && typeof e.fields.deleted_at === 'string')).toBe(true);
+  });
+
+  it('logs the deleted course by name, to be sent with the next sync (L2, L3)', async () => {
+    const course = await createCourse({ ...ethics, name: 'Networks' });
+    await deleteCourse(course.id);
+    const [entry] = await db.activity.toArray();
+    expect(entry).toMatchObject({ event: 'course deleted', detail: 'Networks', is_problem: false });
+    const sent = await db.outbox.where('table').equals('activity').toArray();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.fields).toMatchObject({ event: 'course deleted', detail: 'Networks' });
+  });
+
+  it('keeps a change time for every field it changes (sync rule 5)', async () => {
+    const course = await createCourse(ethics);
+    expect(Object.keys(course.field_times).sort()).toEqual(['archived', 'created_at', 'deleted_at', 'exam_date', 'language', 'name']);
+    const created = course.field_times.name!;
+    await updateCourse(course.id, { ...ethics, name: 'Ethics' });
+    const saved = (await getCourse(course.id))!;
+    expect(saved.field_times.name! > created).toBe(true);
+    expect(saved.field_times.language).toBe(created);
+    expect(saved.field_times.name).toMatch(/^\d{4}-\d\d-\d\dT.*Z#[0-9a-f-]{36}$/);
   });
 });

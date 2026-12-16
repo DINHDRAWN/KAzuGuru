@@ -15,6 +15,7 @@ import './styles/app.css';
 
 import { router } from './App.tsx';
 import { keepAppUpdated } from './lib/updates.ts';
+import { sync } from './sync/engine.ts';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -23,3 +24,4 @@ createRoot(document.getElementById('root')!).render(
 );
 
 keepAppUpdated(router);
+sync.start();

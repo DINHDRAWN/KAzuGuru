@@ -1,0 +1,20 @@
+{
+  "name": "@kazuguru/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "account": "node src/cli/account.ts",
+    "backup": "node src/cli/backup.ts"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@kazuguru/shared": "*",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  }
+}

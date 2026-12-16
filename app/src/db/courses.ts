@@ -8,7 +8,8 @@ import {
   type Course,
   type CourseLanguage,
 } from '@kazuguru/shared';
-import { db, nowIso, recordChange } from './db.ts';
+import { logDeviceEvent } from './activity.ts';
+import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
 
 export interface CourseInput {
   name: string;
@@ -28,7 +29,7 @@ function cleanInput(input: CourseInput): CourseInput {
 /** C1: create a course. Returns the new course. */
 export async function createCourse(input: CourseInput): Promise<Course> {
   const clean = cleanInput(input);
-  const now = nowIso();
+  const { now, stamp } = changeTime();
   const course: Course = {
     id: newId(),
     user_id: null,
@@ -36,12 +37,13 @@ export async function createCourse(input: CourseInput): Promise<Course> {
     updated_at: now,
     deleted_at: null,
     archived: false,
+    field_times: stamps(STAMPED_FIELDS.courses, stamp),
     ...clean,
   };
   await db.transaction('rw', db.courses, db.outbox, async () => {
     await db.courses.add(course);
-    const { id, ...fields } = course;
-    await recordChange('courses', id, 'create', fields, now);
+    const { name, language, exam_date, archived, created_at } = course;
+    await recordChange('courses', course.id, 'create', { created_at, name, language, exam_date, archived }, now);
   });
   return course;
 }
@@ -49,18 +51,23 @@ export async function createCourse(input: CourseInput): Promise<Course> {
 type CourseChanges = Partial<Pick<Course, 'name' | 'exam_date' | 'language' | 'archived' | 'deleted_at'>>;
 
 /** Saves only the fields that really changed, each with the time of the change (sync rule 5). */
-async function changeCourse(id: string, changes: CourseChanges): Promise<void> {
-  await db.transaction('rw', db.courses, db.outbox, async () => {
+async function changeCourse(id: string, changes: CourseChanges): Promise<Course | undefined> {
+  return db.transaction('rw', db.courses, db.outbox, async () => {
     const course = await db.courses.get(id);
     if (!course) throw new Error('Course not found.');
     const changed: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(changes)) {
       if (course[key as keyof Course] !== value) changed[key] = value;
     }
-    if (Object.keys(changed).length === 0) return;
-    const now = nowIso();
-    await db.courses.update(id, { ...changed, updated_at: now });
+    if (Object.keys(changed).length === 0) return undefined;
+    const { now, stamp } = changeTime();
+    await db.courses.update(id, {
+      ...changed,
+      updated_at: now,
+      field_times: { ...course.field_times, ...stamps(Object.keys(changed), stamp) },
+    });
     await recordChange('courses', id, 'update', changed, now);
+    return course;
   });
 }
 
@@ -74,17 +81,26 @@ export async function setCourseArchived(id: string, archived: boolean): Promise<
   await changeCourse(id, { archived });
 }
 
-/** C1: delete a course and its topics. Records stay as deleted, so the deletion can be synced. */
+/**
+ * C1: delete a course and its topics. Records stay as deleted, so the deletion can be synced.
+ * The name of the deleted course goes to the activity log (L2, L5).
+ */
 export async function deleteCourse(id: string): Promise<void> {
-  await db.transaction('rw', db.courses, db.topics, db.outbox, async () => {
-    const now = nowIso();
+  const name = await db.transaction('rw', db.courses, db.topics, db.outbox, async () => {
+    const { now, stamp } = changeTime();
     const topics = await db.topics.where('course_id').equals(id).filter((t) => t.deleted_at === null).toArray();
     for (const topic of topics) {
-      await db.topics.update(topic.id, { deleted_at: now, updated_at: now });
+      await db.topics.update(topic.id, {
+        deleted_at: now,
+        updated_at: now,
+        field_times: { ...topic.field_times, deleted_at: stamp },
+      });
       await recordChange('topics', topic.id, 'update', { deleted_at: now }, now);
     }
-    await changeCourse(id, { deleted_at: now });
+    const before = await changeCourse(id, { deleted_at: now });
+    return before?.name ?? null;
   });
+  if (name) await logDeviceEvent('course deleted', name);
 }
 
 /** All courses that are not deleted, in the order they were created. */

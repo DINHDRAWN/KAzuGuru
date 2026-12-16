@@ -1,5 +1,7 @@
 export * from './types.ts';
 export * from './validation.ts';
+export * from './sync.ts';
+export type { LoginRequest, PushRequest } from './schemas.ts';
 
 /** A new record id, created on the device (sync rule 1). */
 export function newId(): string {
