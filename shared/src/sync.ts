@@ -74,7 +74,36 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   courses: ['created_at', 'name', 'language', 'exam_date', 'archived'],
   topics: ['created_at', 'course_id', 'name', 'position'],
   activity: ['created_at', 'event', 'is_problem', 'detail', 'happened_at'],
+  materials: ['created_at', 'course_id', 'name', 'kind', 'topic_ids', 'size', 'mime'],
+  // Made by the server only: a device cannot create these.
+  pages: ['server only'],
+  ai_budgets: ['server only'],
 };
+
+/** C2: files that can be added, and their size limit. */
+export const UPLOAD_TYPES: Record<string, string[]> = {
+  'application/pdf': ['.pdf'],
+  'image/png': ['.png'],
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/webp': ['.webp'],
+  'text/plain': ['.txt'],
+  'text/markdown': ['.md', '.markdown'],
+};
+export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+/** Uploads go in pieces of this size, so an interrupted upload continues where it stopped. */
+export const UPLOAD_CHUNK_BYTES = 1024 * 1024;
+
+/** The type of a file from its name, or null if it cannot be added. */
+export function uploadType(fileName: string): string | null {
+  const lower = fileName.toLowerCase();
+  for (const [mime, endings] of Object.entries(UPLOAD_TYPES)) if (endings.some((e) => lower.endsWith(e))) return mime;
+  return null;
+}
+
+/** SPEC, Cost: a warning at 80% of the monthly limit, a stop at 100%. */
+export const AI_WARNING_SHARE = 0.8;
+/** SPEC, Cost: a job estimated above this asks before it starts. */
+export const LARGE_JOB_EUR = 0.5;
 
 export const PUSH_LIMIT = 500;
 export const PULL_LIMIT = 500;

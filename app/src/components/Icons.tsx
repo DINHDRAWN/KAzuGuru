@@ -117,3 +117,29 @@ export const RetryIcon = (p: P) => (
     <path d="M5 11a7 7 0 0 1 12-4l2 2M19 5v4h-4M19 13a7 7 0 0 1-12 4l-2-2M5 19v-4h4" />
   </Icon>
 );
+export const FileIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M7 3h7l5 5v13H7z" />
+    <path d="M14 3v5h5M10 13h6M10 17h6" />
+  </Icon>
+);
+export const DownloadIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </Icon>
+);
+export const ChatIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <path d="M4 5h16v11H9l-5 4z" />
+  </Icon>
+);
+export const LeftIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M15 5l-7 7 7 7" />
+  </Icon>
+);
+export const RightIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M9 5l7 7-7 7" />
+  </Icon>
+);

@@ -38,6 +38,19 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // The API is never answered from the offline copy.
         navigateFallbackDenylist: [/^\/api\//],
+        // Page images, once seen, stay on the device (they never change). Full offline
+        // downloads of a course follow in milestone 5.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => /^\/api\/pages\/[0-9a-f-]+\/image$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'page-images',
+              expiration: { maxEntries: 2000 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         // The first install takes over the open page at once, so it works offline right away.
         clientsClaim: true,
         cleanupOutdatedCaches: true,

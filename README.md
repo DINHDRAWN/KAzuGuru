@@ -12,7 +12,8 @@ A private study app that answers questions from your own course files and create
 |---|---|
 | 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
 | 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
-| 3–7 | Not started. Their buttons are visible and say that they are not available yet. |
+| 3. Material | Built and tested: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
+| 4–7 | Not started. Their buttons are visible and say that they are not available yet. |
 
 ## Needs
 
@@ -43,6 +44,16 @@ Backups are encrypted with restic and kept as 7 daily, 4 weekly and 12 monthly c
 
 A phone cannot use this yet: it needs HTTPS, which Tailscale Serve on the mini PC provides (next step of milestone 2).
 
+### The AI
+
+Without an API key, files are still uploaded and split into pages, but reading pages with little text and matching pages to topics stop with "The AI is not set up yet".
+
+1. Get an API key in the Anthropic console, and set a monthly spending limit there too, as a second safety net.
+2. Put it into `.env` as `AI_API_KEY=...`. The models are set there as well: `AI_MODEL_LABELS` (default `claude-haiku-5-5`, for reading and matching pages) and `AI_MODEL_MAIN` (default `claude-opus-5-5`, for exercises and grading from milestone 5).
+3. `docker compose up -d` to start the server with it. Files that stopped can be tried again from the course's Material tab.
+
+The key stays on the server; the app never sees it. Every AI call first reserves the most it can cost and is not made if that would pass the monthly limit (default €10, changed under Settings › AI spending). Costs are counted with 1 US dollar = 1 euro unless `AI_USD_TO_EUR` says otherwise, so they are a little overstated. Before a job estimated above €0.50, or above what is left of the limit, the file waits with its estimate and a Start button.
+
 ## Develop
 
 | What | Command |
@@ -67,6 +78,11 @@ The development server does not register the offline service worker. To try offl
   - Of two edits to the same name, the newest wins, in both orders.
   - A failed sync and a failed backup appear in red in Activity.
   - A backup restores into an empty database and matches the original.
+- **Milestone 3, "Done when":** `e2e/m3-done-when.spec.ts`, with the fake AI (`AI_PROVIDER=fake`, test stack only):
+  - A 100-page PDF is processed. Its pages without text are read by the AI, every page is matched only to the course's own topics, and the source page view moves between pages.
+  - An upload interrupted by a lost connection and by closing the app continues where it stopped. The server receives the file once, identical.
+  - With a small limit, the file first waits with its estimate. After Start, the work stops at the limit, studying offline still works, and a higher limit lets it finish.
+- `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions.
 - `e2e/m2-setup.spec.ts`: creating the account on the login screen, only once, on a fresh server.
 - `e2e/m2-account.spec.ts`: wrong password, staying logged in, a new password set while offline, logging out with waiting changes, the live activity log, export, account deletion.
 - `e2e/m1-screens.spec.ts`, `e2e/app-update.spec.ts`: the screens of milestone 1, the dark theme, the manifest, and updates to a new app version.
@@ -94,4 +110,4 @@ The app icons in `app/public/icons` are copies of `design/icons`; a test checks 
 ## Needed later
 
 - The rest of milestone 2: the mini PC with Debian 12, Docker and Tailscale, and a backup drive or cloud store. `docs/SETUP.md` follows with that step.
-- Milestone 3: an API key from the AI provider, with a spending limit set in its console.
+- Real AI use: an API key from Anthropic, with a spending limit set in its console (see "The AI").

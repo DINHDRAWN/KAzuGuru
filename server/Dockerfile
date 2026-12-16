@@ -14,9 +14,10 @@ COPY app app
 RUN npm run build --workspace app
 
 FROM node:24-trixie-slim
-# pg_dump and pg_restore of the same major version as the database, and restic for backups.
+# pg_dump and pg_restore of the same major version as the database, restic for backups,
+# and Poppler to read PDF pages (SPEC, Architecture).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl restic \
+ && apt-get install -y --no-install-recommends ca-certificates curl restic poppler-utils \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \

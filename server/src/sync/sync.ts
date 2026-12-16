@@ -35,7 +35,29 @@ const COLUMNS: Record<SyncedTable, string[]> = {
     'id', 'user_id', 'event', 'is_problem', 'device_id', 'device_name', 'detail', 'happened_at',
     'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
+  materials: [
+    'id', 'user_id', 'course_id', 'name', 'kind', 'topic_ids', 'size', 'mime', 'status', 'step', 'progress_done',
+    'progress_total', 'page_count', 'error', 'estimate_eur', 'approved_at', 'retry_at',
+    'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
+  ],
+  pages: [
+    'id', 'user_id', 'material_id', 'course_id', 'page_number', 'text', 'has_image', 'read_by_ai', 'topic_ids',
+    'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
+  ],
+  ai_budgets: [
+    'id', 'user_id', 'month', 'limit_eur', 'spent_eur', 'spent_by_purpose', 'created_at', 'updated_at', 'deleted_at',
+    'field_times', 'seq',
+  ],
 };
+
+/** A change that was stored, for what has to follow it (for example processing a new file). */
+export interface AppliedChange {
+  table: SyncedTable;
+  id: string;
+  op: 'create' | 'update';
+  /** The fields that took the new value, with that value. */
+  values: Record<string, unknown>;
+}
 
 type Row = Record<string, unknown> & { id: string; user_id: string | null; field_times: FieldTimes; updated_at: string };
 
@@ -43,7 +65,12 @@ type Row = Record<string, unknown> & { id: string; user_id: string | null; field
  * Stores the changes of one device (sync rules 4–6). Each change is confirmed once stored, or once
  * it is clear that it can never be stored; either way it may then leave the device's outbox.
  */
-export async function applyPush(tx: Tx, session: Session, request: PushRequest): Promise<PushResponse> {
+export async function applyPush(
+  tx: Tx,
+  session: Session,
+  request: PushRequest,
+): Promise<PushResponse & { applied: AppliedChange[] }> {
+  const applied: AppliedChange[] = [];
   const confirmed: string[] = [];
   const rejected: PushResponse['rejected'] = [];
   const now = Date.now();
@@ -90,6 +117,7 @@ export async function applyPush(tx: Tx, session: Session, request: PushRequest):
         `insert into ${table} (${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
         params,
       );
+      applied.push({ table, id: entry.record_id, op: 'create', values });
       confirmed.push(entry.change_id);
       continue;
     }
@@ -103,6 +131,13 @@ export async function applyPush(tx: Tx, session: Session, request: PushRequest):
       confirmed.push(entry.change_id);
       continue;
     }
+    if (table === 'ai_budgets') {
+      // A new monthly limit is an instruction to the server, which keeps the limit (SPEC, Cost).
+      // It is always applied; the server then writes the record itself (see materials/hooks.ts).
+      applied.push({ table, id: row.id, op: 'update', values: fields });
+      confirmed.push(entry.change_id);
+      continue;
+    }
     const merged = mergeFields(row, fields, changeStamp);
     if (merged.changed) {
       const changedFields = Object.keys(fields).filter((f) => merged.record.field_times[f] === changeStamp);
@@ -112,10 +147,16 @@ export async function applyPush(tx: Tx, session: Session, request: PushRequest):
         `update ${table} set ${[...sets, `field_times = $${changedFields.length + 2}`, `updated_at = $${changedFields.length + 3}`, `seq = nextval('change_seq')`].join(', ')} where id = $1`,
         [row.id, ...changedFields.map((f) => merged.record[f]), merged.record.field_times, updatedAt],
       );
+      applied.push({
+        table,
+        id: row.id,
+        op: 'update',
+        values: Object.fromEntries(changedFields.map((f) => [f, merged.record[f]])),
+      });
     }
     confirmed.push(entry.change_id);
   }
-  return { confirmed, rejected };
+  return { confirmed, rejected, applied };
 }
 
 /** Everything of this account that changed after `after`, oldest change first (sync rule 3). */

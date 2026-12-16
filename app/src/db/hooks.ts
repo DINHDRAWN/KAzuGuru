@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db.ts';
 import { getCourse, listCourses } from './courses.ts';
 import { listTopics } from './topics.ts';
+import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
 
@@ -27,4 +28,28 @@ export function useTopicCounts() {
     });
     return counts;
   }, []);
+}
+
+export function useMaterials(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? listMaterials(courseId) : []), [courseId]);
+}
+
+/** undefined while loading, null if the file does not exist (any more). */
+export function useMaterial(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getMaterial(id)) ?? null) : null), [id]);
+}
+
+/** undefined while loading, null if the page is not on this device (yet). */
+export function usePage(materialId: string | undefined, pageNumber: number) {
+  return useLiveQuery(async () => (materialId ? ((await getPage(materialId, pageNumber)) ?? null) : null), [materialId, pageNumber]);
+}
+
+/** Bytes sent so far for files waiting to be uploaded, by file id. */
+export function useUploads() {
+  return useLiveQuery(async () => new Map((await db.uploads.toArray()).map((u) => [u.id, { sent: u.sent, size: u.file.size }])), []);
+}
+
+/** This month's AI spending; null before the first fetch from the server. */
+export function useBudget() {
+  return useLiveQuery(async () => (await currentBudget()) ?? null, []);
 }

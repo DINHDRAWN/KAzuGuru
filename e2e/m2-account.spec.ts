@@ -132,9 +132,16 @@ test('Activity shows new entries while it is open, newest at the bottom (L7)', a
   const other = await browser.newContext({ baseURL: 'http://localhost:3100', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' });
   const phone = await other.newPage();
   await logIn(phone, account);
-  const last = log.locator('.terminal-line').last();
-  await expect(last).toContainText('iphone');
-  await expect(last).toContainText('logged in');
+  // Server events of tests running alongside (backups) may appear too; the phone's login must
+  // show up while the log is open, below the laptop's earlier login.
+  const lines = log.locator('.terminal-line');
+  const phoneLogin = lines.filter({ hasText: 'iphone' }).filter({ hasText: 'logged in' });
+  await expect(phoneLogin).toBeVisible();
+  const texts = await lines.allTextContents();
+  const laptopAt = texts.findIndex((t) => t.includes('laptop') && t.includes('logged in'));
+  const phoneAt = texts.findIndex((t) => t.includes('iphone') && t.includes('logged in'));
+  expect(laptopAt).toBeGreaterThanOrEqual(0);
+  expect(phoneAt).toBeGreaterThan(laptopAt);
   await other.close();
 });
 

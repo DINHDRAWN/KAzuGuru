@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import pg from 'pg';
+import { FakeProvider } from '../src/ai/fake.ts';
+import type { AiProvider } from '../src/ai/provider.ts';
 import { buildApp, LOGGER, type ServerParts } from '../src/app.ts';
 import { hashPassword } from '../src/auth/password.ts';
 import type { Config } from '../src/config.ts';
@@ -16,8 +18,15 @@ export interface TestServer extends ServerParts {
   close: () => Promise<void>;
 }
 
+export interface TestServerOptions {
+  filesDir?: string;
+  limitEur?: number;
+  /** Default: the fake AI. */
+  provider?: AiProvider | null;
+}
+
 /** A server on its own new, empty database. */
-export async function testServer(): Promise<TestServer> {
+export async function testServer(options: TestServerOptions = {}): Promise<TestServer> {
   const name = `test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -32,10 +41,18 @@ export async function testServer(): Promise<TestServer> {
     databaseUrl: url,
     sessionSecret: TEST_ENV.sessionSecret,
     appDist: '/does-not-exist',
-    filesDir: '/does-not-exist',
     backupRepository: null,
     backupPassword: null,
     backupHour: 3,
+    filesDir: options.filesDir ?? '/does-not-exist',
+    ai: {
+      provider: 'fake',
+      apiKey: null,
+      modelLabels: 'claude-haiku-5-5',
+      modelMain: 'claude-opus-5-5',
+      monthlyLimitEur: options.limitEur ?? 10,
+      usdToEur: 1,
+    },
   };
   let logText = '';
   const stream = new Writable({
@@ -44,7 +61,8 @@ export async function testServer(): Promise<TestServer> {
       done();
     },
   });
-  const parts = await buildApp(config, db, { ...(LOGGER as object), level: 'debug', stream });
+  const provider = options.provider === undefined ? new FakeProvider() : options.provider;
+  const parts = await buildApp(config, db, { ...(LOGGER as object), level: 'debug', stream }, { provider });
   return {
     ...parts,
     db,
@@ -96,7 +114,7 @@ export async function loginDevice(
 }
 
 export function changeOf(
-  table: 'courses' | 'topics' | 'activity',
+  table: 'courses' | 'topics' | 'activity' | 'materials' | 'pages' | 'ai_budgets',
   recordId: string,
   op: 'create' | 'update',
   fields: Record<string, unknown>,

@@ -3,8 +3,8 @@
  * types, so this file (and zod) stays out of the app.
  */
 import { z } from 'zod';
-import { DEVICE_EVENTS, PUSH_LIMIT, type DeviceEvent } from './sync.ts';
-import { COURSE_LANGUAGES, DEVICE_KINDS, type SyncedTable } from './types.ts';
+import { DEVICE_EVENTS, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
+import { COURSE_LANGUAGES, DEVICE_KINDS, MATERIAL_KINDS, type SyncedTable } from './types.ts';
 import { isDateOnly, MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH } from './validation.ts';
 
 const iso = z.iso.datetime({ offset: true });
@@ -44,11 +44,30 @@ export const WRITABLE_FIELDS = {
     })
     .partial()
     .strict(),
+  materials: z
+    .object({
+      created_at: iso,
+      course_id: z.uuid(),
+      name: z.string().trim().min(1).max(255),
+      kind: z.enum(MATERIAL_KINDS),
+      topic_ids: z.array(z.uuid()).max(200),
+      size: z.number().int().positive().max(MAX_UPLOAD_BYTES),
+      mime: z.enum(Object.keys(UPLOAD_TYPES) as [string, ...string[]]),
+      deleted_at: iso.nullable(),
+      approved_at: iso.nullable(),
+      retry_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
+  // Pages are made by the server; a device changes nothing in them.
+  pages: z.object({}).strict(),
+  // Of the monthly AI budget, a device may only set the limit (SPEC, Screens: AI spending).
+  ai_budgets: z.object({ limit_eur: z.number().min(0).max(1000) }).partial().strict(),
 } satisfies Record<SyncedTable, z.ZodType>;
 
 export const outboxEntrySchema = z.object({
   change_id: z.uuid(),
-  table: z.enum(['courses', 'topics', 'activity']),
+  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets']),
   record_id: z.uuid(),
   op: z.enum(['create', 'update']),
   fields: z.record(z.string(), z.unknown()),

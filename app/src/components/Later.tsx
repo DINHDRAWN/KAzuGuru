@@ -23,9 +23,10 @@ export function LaterNote({ note, id }: { note: string; id?: string }) {
 }
 
 export const LATER = {
-  material: 'Adding material is not available yet.',
-  aiSpending: 'AI spending is not available yet. It comes with the AI features.',
-  activity: 'The activity log is not available yet. It comes with the server.',
-  export: 'Export is not available yet. It comes with the server.',
-  account: 'There is no account yet. It comes with the server.',
+  ask: 'Asking questions about your files is not available yet.',
+  practise: 'Practice is not available yet. It comes with exercises.',
+  create: 'Creating exercises and mock exams is not available yet.',
+  download: 'Downloading a course for offline use is not available yet.',
+  /** SPEC, Offline use: a button that needs internet explains why it is not available. */
+  needsServer: 'Adding material needs a connection to your mini PC. Try again when you are online.',
 } as const;

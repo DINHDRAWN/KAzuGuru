@@ -4,6 +4,7 @@ import { logDeviceEvent, purgeOldActivity } from '../db/activity.ts';
 import { db, deviceId, getMeta, setMeta } from '../db/db.ts';
 import { deviceType } from '../lib/device.ts';
 import { api, LoginRequiredError, ServerAwayError } from './api.ts';
+import { uploadPending } from './uploader.ts';
 
 /** Who is logged in on this device. "expired": the server asked for a new login (G3). */
 export interface SessionState {
@@ -34,7 +35,7 @@ async function serverState(): Promise<ServerState> {
 
 /** Puts fetched records into the local database; for each field the newer value wins (rule 5). */
 export async function applyPulled(records: PulledRecord[]): Promise<void> {
-  await db.transaction('rw', db.courses, db.topics, db.activity, async () => {
+  await db.transaction('rw', [db.courses, db.topics, db.activity, db.materials, db.pages, db.ai_budgets], async () => {
     for (const { table, record } of records) {
       const incoming = record as unknown as SyncedRecord;
       const store = db.table<SyncedRecord, string>(table);
@@ -69,6 +70,8 @@ export class SyncEngine {
   private retryDelay = FIRST_RETRY_MS;
   private events: EventSource | null = null;
   private eventsPausedUntil = 0;
+  private uploading: Promise<void> | null = null;
+  private uploadAgain = false;
 
   start(): void {
     if (this.started) return;
@@ -120,6 +123,7 @@ export class SyncEngine {
       } while (this.again);
       await this.reached();
       this.openEvents();
+      this.startUploads();
     } catch (error) {
       if (error instanceof LoginRequiredError) await this.sessionEnded();
       else if (error instanceof ServerAwayError) await this.away(error.message);
@@ -127,6 +131,38 @@ export class SyncEngine {
     } finally {
       this.running = false;
     }
+  }
+
+  /**
+   * Files go up beside the normal sync, so a large upload does not hold back other changes.
+   * When a file is complete, the next sync brings the server's progress.
+   */
+  private startUploads(): void {
+    if (this.uploading) {
+      this.uploadAgain = true;
+      return;
+    }
+    this.uploading = (async () => {
+      let sent = false;
+      do {
+        this.uploadAgain = false;
+        if ((await db.uploads.count()) === 0) break;
+        if (await uploadPending()) sent = true;
+      } while (this.uploadAgain);
+      return sent;
+    })()
+      .then(
+        // Only after a file went up: fetch the server's progress for it.
+        (sent) => (sent ? this.sync() : undefined),
+        async (error) => {
+          if (error instanceof LoginRequiredError) await this.sessionEnded();
+          else if (error instanceof ServerAwayError) await this.away(error.message);
+          else console.warn('Upload failed', error);
+        },
+      )
+      .finally(() => {
+        this.uploading = null;
+      });
   }
 
   private async pushAll(): Promise<void> {

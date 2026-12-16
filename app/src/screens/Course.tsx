@@ -1,22 +1,27 @@
-import { Link, useParams } from 'react-router';
-import { CheckIcon } from '../components/Icons.tsx';
+import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { Course as CourseRecord, Material, Topic } from '@kazuguru/shared';
+import { ChatIcon, CheckIcon, CloseIcon, DownloadIcon, PlusIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
-import { useCourse, useTopics } from '../db/hooks.ts';
+import { Sheet } from '../components/Sheet.tsx';
+import { useCourse, useMaterials, useTopics, useUploads } from '../db/hooks.ts';
+import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
+import { deviceKind } from '../lib/device.ts';
 import { formatDate } from '../lib/dates.ts';
+import { statusLine } from '../lib/materialStatus.ts';
+import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 
-/** A course before it has material: the three steps from screen 13. */
+/** A course: the three first steps (screen 13) until it has material, then screen 17. */
 export function Course() {
   const { courseId } = useParams();
   const course = useCourse(courseId);
   const topics = useTopics(courseId);
-  const [note, showNote] = useLaterNote();
+  const materials = useMaterials(courseId);
 
-  if (course === undefined || topics === undefined) return null;
+  if (course === undefined || topics === undefined || materials === undefined) return null;
   if (course === null) return <CourseNotFound />;
-
-  const hasTopics = topics.length > 0;
 
   return (
     <SubScreen
@@ -35,69 +40,265 @@ export function Course() {
           {course.archived && ' · Archived'}
         </p>
       </div>
-
-      <ol className="card steps">
-        <li className="step">
-          <span className="step-number" aria-hidden="true">
-            1
-          </span>
-          <div className="step-body">
-            {hasTopics ? (
-              <div>
-                <h2 className="step-title">Topics</h2>
-                <p className="step-done">
-                  <CheckIcon />
-                  {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <h2 className="step-title">Add topics</h2>
-                <p className="subtitle">Write down what the exam covers.</p>
-              </div>
-            )}
-            <Link
-              to={`/courses/${course.id}/topics`}
-              className={hasTopics ? 'btn btn-secondary' : 'btn btn-primary'}
-            >
-              {hasTopics ? 'Edit topics' : 'Add topics'}
-            </Link>
-          </div>
-        </li>
-        <li className="step">
-          <span className="step-number" aria-hidden="true">
-            2
-          </span>
-          <div className="step-body">
-            <div>
-              <h2 className="step-title">Add material</h2>
-              <p className="subtitle">Scripts, slides, exercise sheets, old exams or notes.</p>
-            </div>
-            <div>
-              <button
-                type="button"
-                className={hasTopics ? 'btn btn-primary btn-full' : 'btn btn-secondary btn-full'}
-                aria-describedby="material-note"
-                onClick={() => showNote(LATER.material)}
-              >
-                Add material
-              </button>
-              <LaterNote note={note} id="material-note" />
-            </div>
-          </div>
-        </li>
-        <li className="step step-inactive">
-          <span className="step-number" aria-hidden="true">
-            3
-          </span>
-          <div className="step-body">
-            <div>
-              <h2 className="step-title">Create exercises and mock exams</h2>
-              <p className="subtitle">Possible as soon as there is material.</p>
-            </div>
-          </div>
-        </li>
-      </ol>
+      {materials.length === 0 ? (
+        <FirstSteps course={course} topics={topics} />
+      ) : (
+        <InUse course={course} topics={topics} materials={materials} />
+      )}
     </SubScreen>
+  );
+}
+
+/** "Add material" needs the server; offline the button explains why (SPEC, Offline use). */
+function AddMaterialButton(props: { courseId: string; primary: boolean; label?: string; noteId: string }) {
+  const server = useServerState();
+  const navigate = useNavigate();
+  const [note, showNote] = useLaterNote();
+  return (
+    <div>
+      <button
+        type="button"
+        className={props.primary ? 'btn btn-primary btn-full' : 'btn btn-secondary btn-full'}
+        aria-describedby={props.noteId}
+        onClick={() => (server?.status === 'away' ? showNote(LATER.needsServer) : navigate(`/courses/${props.courseId}/material/new`))}
+      >
+        {props.label ?? 'Add material'}
+      </button>
+      <LaterNote note={note} id={props.noteId} />
+    </div>
+  );
+}
+
+function FirstSteps({ course, topics }: { course: CourseRecord; topics: Topic[] }) {
+  const hasTopics = topics.length > 0;
+  return (
+    <ol className="card steps">
+      <li className="step">
+        <span className="step-number" aria-hidden="true">
+          1
+        </span>
+        <div className="step-body">
+          {hasTopics ? (
+            <div>
+              <h2 className="step-title">Topics</h2>
+              <p className="step-done">
+                <CheckIcon />
+                {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <h2 className="step-title">Add topics</h2>
+              <p className="subtitle">Write down what the exam covers.</p>
+            </div>
+          )}
+          <Link to={`/courses/${course.id}/topics`} className={hasTopics ? 'btn btn-secondary' : 'btn btn-primary'}>
+            {hasTopics ? 'Edit topics' : 'Add topics'}
+          </Link>
+        </div>
+      </li>
+      <li className="step">
+        <span className="step-number" aria-hidden="true">
+          2
+        </span>
+        <div className="step-body">
+          <div>
+            <h2 className="step-title">Add material</h2>
+            <p className="subtitle">Scripts, slides, exercise sheets, old exams or notes.</p>
+          </div>
+          <AddMaterialButton courseId={course.id} primary={hasTopics} noteId="material-note" />
+        </div>
+      </li>
+      <li className="step step-inactive">
+        <span className="step-number" aria-hidden="true">
+          3
+        </span>
+        <div className="step-body">
+          <div>
+            <h2 className="step-title">Create exercises and mock exams</h2>
+            <p className="subtitle">Possible as soon as there is material.</p>
+          </div>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
+type Tab = 'topics' | 'material' | 'exams';
+
+/** Screen 17: practise, create, ask, download, and the tabs. Later features explain themselves. */
+function InUse({ course, topics, materials }: { course: CourseRecord; topics: Topic[]; materials: Material[] }) {
+  const [params, setParams] = useSearchParams();
+  const tab = (['topics', 'material', 'exams'].includes(params.get('tab') ?? '') ? params.get('tab') : 'topics') as Tab;
+  const [note, showNote] = useLaterNote();
+  const tabs: [Tab, string][] = [
+    ['topics', 'Topics'],
+    ['material', 'Material'],
+    ['exams', 'Mock exams'],
+  ];
+
+  return (
+    <>
+      <div className="course-actions">
+        <button type="button" className="btn btn-primary" aria-describedby="course-note" onClick={() => showNote(LATER.practise)}>
+          Practise
+        </button>
+        <div className="course-actions-row">
+          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.create)}>
+            <PlusIcon />
+            Create
+          </button>
+          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.ask)}>
+            <ChatIcon />
+            Ask
+          </button>
+        </div>
+        <LaterNote note={note} id="course-note" />
+      </div>
+
+      <div className="download-row">
+        <span>Not on this {deviceKind()} yet</span>
+        <button type="button" className="btn btn-text" aria-describedby="course-note" onClick={() => showNote(LATER.download)}>
+          <DownloadIcon />
+          Download
+        </button>
+      </div>
+
+      <div className="tabs" role="group" aria-label="Course content">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className="tab"
+            aria-pressed={tab === key}
+            onClick={() => setParams({ tab: key }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'topics' && (
+        <div className="section">
+          {topics.length > 0 ? (
+            <ul className="card plain-list">
+              {topics.map((topic) => (
+                <li key={topic.id} className="row">
+                  <div className="row-main">
+                    <span className="row-title-small">{topic.name}</span>
+                    <span className="row-detail">Not practised yet</span>
+                  </div>
+                  <span className="row-margin row-margin-muted">
+                    –<span className="visually-hidden">no score yet</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="empty-card">No topics yet. The pages of your files are matched to the topics you add.</div>
+          )}
+          <Link to={`/courses/${course.id}/topics`} className="btn btn-secondary">
+            Edit topics
+          </Link>
+        </div>
+      )}
+
+      {tab === 'material' && <MaterialTab course={course} topics={topics} materials={materials} />}
+
+      {tab === 'exams' && (
+        <div className="section">
+          <div className="empty-card">Your mock exams appear here.</div>
+          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.create)}>
+            Create mock exam
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** C2, C3: the files of the course, with their progress, Try again and Delete. */
+function MaterialTab({ course, topics, materials }: { course: CourseRecord; topics: Topic[]; materials: Material[] }) {
+  const uploads = useUploads();
+  const [toDelete, setToDelete] = useState<Material | null>(null);
+
+  return (
+    <div className="section">
+      <ul className="card plain-list" aria-label="Files">
+        {materials.map((material) => {
+          const line = statusLine(material, topics, uploads?.get(material.id));
+          const pagesPath = `/courses/${course.id}/materials/${material.id}/pages/1`;
+          return (
+            <li key={material.id} className="row material-row">
+              <div className="row-main">
+                {material.page_count > 0 ? (
+                  <Link to={pagesPath} className="row-link" aria-label={`Open ${material.name}`}>
+                    <span className="row-title-small">{material.name}</span>
+                  </Link>
+                ) : (
+                  <span className="row-title-small">{material.name}</span>
+                )}
+                <span className={line.problem ? 'row-detail error-text' : 'row-detail'} role="status">
+                  {line.text}
+                </span>
+                {material.status === 'processing' && material.progress_total > 0 && (
+                  <span
+                    className="progress"
+                    role="progressbar"
+                    aria-label={`Progress of ${material.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={material.progress_total}
+                    aria-valuenow={material.progress_done}
+                  >
+                    <span style={{ width: `${Math.round((material.progress_done / material.progress_total) * 100)}%` }} />
+                  </span>
+                )}
+                {material.status === 'waiting_for_approval' && (
+                  <button type="button" className="btn btn-text" onClick={() => approveMaterial(material.id)}>
+                    Start
+                  </button>
+                )}
+                {material.status === 'failed' && (
+                  <button type="button" className="btn btn-text" onClick={() => retryMaterial(material.id)}>
+                    Try again
+                  </button>
+                )}
+                {material.status === 'waiting_for_budget' && (
+                  <Link to="/settings/ai-spending" className="btn btn-text">
+                    AI spending
+                  </Link>
+                )}
+              </div>
+              <button type="button" className="icon-button" aria-label={`Delete ${material.name}`} onClick={() => setToDelete(material)}>
+                <CloseIcon />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <AddMaterialButton courseId={course.id} primary={false} noteId="material-tab-note" />
+
+      <Sheet
+        open={toDelete !== null}
+        title={`Delete ${toDelete?.name ?? ''}?`}
+        text="The file and its pages are removed from the mini PC and every device."
+        onClose={() => setToDelete(null)}
+      >
+        <button type="button" className="btn btn-primary" autoFocus onClick={() => setToDelete(null)}>
+          Keep file
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-danger"
+          onClick={async () => {
+            const material = toDelete;
+            setToDelete(null);
+            if (material) await deleteMaterial(material.id);
+          }}
+        >
+          Delete
+        </button>
+      </Sheet>
+    </div>
   );
 }

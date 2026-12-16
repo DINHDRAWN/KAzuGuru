@@ -9,6 +9,7 @@ import {
   type CourseLanguage,
 } from '@kazuguru/shared';
 import { logDeviceEvent } from './activity.ts';
+import { deleteMaterial } from './materials.ts';
 import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
 
 export interface CourseInput {
@@ -101,6 +102,9 @@ export async function deleteCourse(id: string): Promise<void> {
     return before?.name ?? null;
   });
   if (name) await logDeviceEvent('course deleted', name);
+  // Its files go with it, on every device (and from the mini PC).
+  const files = await db.materials.where('course_id').equals(id).filter((m) => m.deleted_at === null).toArray();
+  for (const file of files) await deleteMaterial(file.id);
 }
 
 /** All courses that are not deleted, in the order they were created. */

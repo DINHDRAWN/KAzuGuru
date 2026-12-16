@@ -23,6 +23,8 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 | `paper-line` | `#181B22` | Lines in text answers, every 28 px |
 | `terminal` | `#000000` | Background of Activity |
 | `highlight` | `#FFE88F` | Quoted passage on a source page, with `#131B2E` text |
+| `page` | `#FFFFFF` | Background of an uploaded page shown as text |
+| `page-ink` | `#131B2E` | Text on `page` and on `highlight` |
 | `scrim` | `rgb(5 8 16 / 0.72)` | Darkens the screen behind a sheet such as "Hand in now?" |
 
 - Define every colour once as a CSS variable with these names and never write a colour value in a component. A light theme may follow later.

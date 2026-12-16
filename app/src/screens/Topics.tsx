@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { ValidationError, type Topic } from '@kazuguru/shared';
 import { AlertIcon, CloseIcon, PlusIcon, UpIcon } from '../components/Icons.tsx';
-import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useTopics } from '../db/hooks.ts';
 import { addTopic, deleteTopic, moveTopicUp, renameTopic, restoreTopic } from '../db/topics.ts';
@@ -22,7 +21,6 @@ export function Topics() {
   const undoTimer = useRef<number | undefined>(undefined);
   const undoButton = useRef<HTMLButtonElement>(null);
   const newInput = useRef<HTMLInputElement>(null);
-  const [note, showNote] = useLaterNote();
 
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
@@ -78,15 +76,9 @@ export function Topics() {
               </button>
             </div>
           )}
-          <LaterNote note={note} id="topics-material-note" />
-          <button
-            type="button"
-            className="btn btn-primary"
-            aria-describedby="topics-material-note"
-            onClick={() => showNote(LATER.material)}
-          >
+          <Link to={`/courses/${course.id}/material/new`} className="btn btn-primary">
             Next: add material
-          </button>
+          </Link>
         </>
       }
     >

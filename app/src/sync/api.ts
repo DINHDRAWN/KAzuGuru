@@ -16,6 +16,14 @@ export class LoginRequiredError extends Error {
   }
 }
 
+/** The server does not know the record (yet). */
+export class NotFoundError extends Error {
+  constructor() {
+    super('not found');
+    this.name = 'NotFoundError';
+  }
+}
+
 /** Someone created the account in the meantime; log in instead. */
 export class AccountExistsError extends Error {
   constructor() {
@@ -46,6 +54,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ServerAwayError('server not reachable');
   }
   if (response.status === 401) throw new LoginRequiredError();
+  if (response.status === 404) throw new NotFoundError();
   if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
   try {
     return (await response.json()) as T;
@@ -88,6 +97,38 @@ export const api = {
       body: JSON.stringify({ entries: entries.map(({ seq: _seq, ...entry }) => entry) }),
     }),
   pull: (after: string) => call<PullResponse>(`/api/sync/pull?after=${encodeURIComponent(after)}`),
+
+  /** C2: how much of a file the server has; null if it does not know the file yet. */
+  async uploadState(id: string): Promise<{ received: number; complete: boolean } | null> {
+    try {
+      return await call<{ received: number; complete: boolean }>(`/api/uploads/${id}`);
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  },
+
+  /** Sends one piece of a file at its offset. The answer says how much the server has now. */
+  async uploadChunk(id: string, offset: number, chunk: Blob): Promise<{ received: number; complete: boolean }> {
+    let response: Response;
+    try {
+      response = await fetch(`/api/uploads/${id}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        signal: AbortSignal.timeout(60_000),
+        headers: { 'content-type': 'application/octet-stream', 'upload-offset': String(offset) },
+        body: chunk,
+      });
+    } catch {
+      throw new ServerAwayError('server not reachable');
+    }
+    if (response.status === 401) throw new LoginRequiredError();
+    // The server has a different amount than expected: continue from there.
+    if (response.status === 409) return { received: ((await response.json()) as { received: number }).received, complete: false };
+    if (response.status === 404) throw new NotFoundError();
+    if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
+    return (await response.json()) as { received: number; complete: boolean };
+  },
 
   /**
    * The last quick try when the user leaves the app (sync rule 3). It may still be sent after the

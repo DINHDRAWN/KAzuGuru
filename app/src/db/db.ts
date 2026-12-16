@@ -1,5 +1,16 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { newId, nowIso, stamp, type ActivityEntry, type FieldTimes, type OutboxEntry, type SyncedTable } from '@kazuguru/shared';
+import {
+  newId,
+  nowIso,
+  stamp,
+  type ActivityEntry,
+  type AiBudget,
+  type FieldTimes,
+  type Material,
+  type OutboxEntry,
+  type Page,
+  type SyncedTable,
+} from '@kazuguru/shared';
 import type { Course, Topic } from '@kazuguru/shared';
 
 /** Small facts about this device and its connection, stored as key/value rows. */
@@ -8,11 +19,26 @@ export interface MetaRow {
   value: unknown;
 }
 
-/** The fields of each table that carry a change time (SPEC, Data model: field_times). */
+/** A file waiting on this device until the server has all of it (C2). Never synced. */
+export interface UploadRow {
+  /** The id of the material record. */
+  id: string;
+  file: Blob;
+  /** Bytes the server has confirmed. */
+  sent: number;
+}
+
+/**
+ * The fields of each table that this device changes and that carry a change time (SPEC, Data
+ * model: field_times). Fields set only by the server get their times from the server.
+ */
 export const STAMPED_FIELDS = {
   courses: ['created_at', 'name', 'language', 'exam_date', 'archived', 'deleted_at'],
   topics: ['created_at', 'course_id', 'name', 'position', 'deleted_at'],
   activity: ['created_at', 'event', 'is_problem', 'detail', 'happened_at'],
+  materials: ['created_at', 'course_id', 'name', 'kind', 'topic_ids', 'size', 'mime', 'deleted_at'],
+  pages: [],
+  ai_budgets: ['limit_eur'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
@@ -25,6 +51,10 @@ export class KazuguruDb extends Dexie {
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   activity!: EntityTable<ActivityEntry, 'id'>;
   meta!: EntityTable<MetaRow, 'key'>;
+  materials!: EntityTable<Material, 'id'>;
+  pages!: EntityTable<Page, 'id'>;
+  ai_budgets!: EntityTable<AiBudget, 'id'>;
+  uploads!: EntityTable<UploadRow, 'id'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -52,6 +82,13 @@ export class KazuguruDb extends Dexie {
             });
         }
       });
+    // Milestone 3: files, their pages, AI spending, and files waiting to be uploaded.
+    this.version(3).stores({
+      materials: 'id, course_id',
+      pages: 'id, material_id, [material_id+page_number], course_id',
+      ai_budgets: 'id, month',
+      uploads: 'id',
+    });
   }
 }
 

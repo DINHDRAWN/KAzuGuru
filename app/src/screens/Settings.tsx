@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { AI_WARNING_SHARE } from '@kazuguru/shared';
 import { ChevronIcon } from '../components/Icons.tsx';
-import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { TabScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
 import { deviceKind, formatMegabytes, storageUsed } from '../lib/device.ts';
 import { exportAllData } from '../lib/export.ts';
 import { ServerAwayError } from '../sync/api.ts';
 import { sync } from '../sync/engine.ts';
+import { useBudget } from '../db/hooks.ts';
 import { useServerState, useSession, useWaiting } from '../sync/hooks.ts';
 
 export function Settings() {
@@ -15,6 +16,7 @@ export function Settings() {
   const server = useServerState();
   const waiting = useWaiting();
   const session = useSession();
+  const budget = useBudget();
   const [sheet, setSheet] = useState<'logout' | 'delete' | null>(null);
   const [exportNote, setExportNote] = useState('');
 
@@ -44,7 +46,17 @@ export function Settings() {
             <span className="settings-value">{server?.status === 'connected' ? 'Mini PC, connected' : 'Connecting…'}</span>
           </div>
         )}
-        <LaterRow label="AI spending" message={LATER.aiSpending} kind="link" />
+        <Link to="/settings/ai-spending" className="settings-row">
+          <span>AI spending</span>
+          <span className="settings-value-with-icon">
+            {budget && (
+              <span className={budget.spent_eur >= budget.limit_eur * AI_WARNING_SHARE ? 'settings-value error-text' : 'settings-value'}>
+                €{budget.spent_eur.toFixed(2)} of €{budget.limit_eur.toFixed(2)}
+              </span>
+            )}
+            <ChevronIcon />
+          </span>
+        </Link>
         <Link to="/settings/activity" className="settings-row">
           Activity
           <ChevronIcon />
@@ -176,40 +188,5 @@ function DeleteAccountSheet(props: { open: boolean; login: string; onClose: () =
         {busy ? 'Deleting…' : 'Delete everything'}
       </button>
     </Sheet>
-  );
-}
-
-/** A Settings row whose feature comes in a later milestone. */
-function LaterRow(props: { label: string; message: string; kind?: 'link'; action?: string; danger?: boolean }) {
-  const [note, showNote] = useLaterNote();
-  const noteId = `note-${props.label.replace(/\W+/g, '-').toLowerCase()}`;
-  let row: ReactNode;
-  if (props.kind === 'link') {
-    row = (
-      <button type="button" className="settings-row" aria-describedby={noteId} onClick={() => showNote(props.message)}>
-        {props.label}
-        <ChevronIcon />
-      </button>
-    );
-  } else {
-    row = (
-      <div className="settings-row">
-        <span>{props.label}</span>
-        <button
-          type="button"
-          className={props.danger ? 'btn btn-text btn-danger' : 'btn btn-text'}
-          aria-describedby={noteId}
-          onClick={() => showNote(props.message)}
-        >
-          {props.action}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className="settings-item">
-      {row}
-      <LaterNote note={note} id={noteId} />
-    </div>
   );
 }

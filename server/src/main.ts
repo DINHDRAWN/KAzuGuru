@@ -19,11 +19,12 @@ for (let attempt = 1; ; attempt++) {
 }
 
 const applied = await migrate(db);
-const { app, hub } = await buildApp(config, db);
+const { app, hub, worker } = await buildApp(config, db);
 if (applied.length) app.log.info({ applied }, 'database updated');
 
 const stopSchedule = startSchedule(config, db, hub, app.log);
 const stopListening = listenForChanges(config.databaseUrl, hub, app.log);
+await worker.start();
 await app.listen({ port: config.port, host: config.host });
 
 async function shutdown() {

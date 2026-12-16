@@ -6,6 +6,12 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyServerOpt
 import type { DeviceKind, SessionInfo } from '@kazuguru/shared';
 import { deleteAccountRequestSchema, loginRequestSchema, pushRequestSchema, setupRequestSchema } from '@kazuguru/shared/schemas';
 import { logActivity } from './activity/log.ts';
+import { Ai, createProvider } from './ai/ai.ts';
+import type { AiProvider } from './ai/provider.ts';
+import { afterPush } from './materials/hooks.ts';
+import { materialRoutes } from './materials/routes.ts';
+import { removeAccountFiles } from './materials/storage.ts';
+import { Worker } from './materials/worker.ts';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './auth/password.ts';
 import { COOKIE_MAX_AGE_SECONDS, deviceName, hashToken, newSessionToken, SESSION_COOKIE } from './auth/session.ts';
 import type { Config } from './config.ts';
@@ -39,11 +45,28 @@ export const LOGGER: FastifyServerOptions['logger'] = {
 export interface ServerParts {
   app: FastifyInstance;
   hub: ChangeHub;
+  ai: Ai;
+  /** Runs server jobs; started by main.ts, driven by hand in tests. */
+  worker: Worker;
 }
 
-export async function buildApp(config: Config, db: Db, logger: FastifyServerOptions['logger'] = LOGGER): Promise<ServerParts> {
+export interface BuildOptions {
+  /** The AI provider; by default from the configuration (none without an API key). */
+  provider?: AiProvider | null;
+}
+
+export async function buildApp(
+  config: Config,
+  db: Db,
+  logger: FastifyServerOptions['logger'] = LOGGER,
+  options: BuildOptions = {},
+): Promise<ServerParts> {
   const app = Fastify({ logger, trustProxy: true, bodyLimit: 5 * 1024 * 1024 });
   const hub = new ChangeHub();
+  const provider = options.provider === undefined ? createProvider(config.ai) : options.provider;
+  const ai = new Ai(db, provider, config.ai, (userId) => hub.notify(userId));
+  const worker = new Worker({ config, db, ai, notify: (userId) => hub.notify(userId) }, app.log);
+  app.addHook('onClose', async () => worker.stop());
   app.addHook('onClose', async () => hub.close());
   await app.register(fastifyCookie);
   app.decorateRequest('session', null);
@@ -204,14 +227,17 @@ export async function buildApp(config: Config, db: Db, logger: FastifyServerOpti
       return applyPush(tx, session, parsed.data);
     });
     if (result.rejected.length) req.log.warn({ rejected: result.rejected.length }, 'changes refused');
+    await afterPush({ config, db, ai, nudge: () => worker.nudge() }, session, result.applied);
     hub.notify(session.userId);
-    return result;
+    return { confirmed: result.confirmed, rejected: result.rejected };
   });
 
   /** Sync rule 3: everything that changed after the device's last fetch. */
   app.get<{ Querystring: { after?: string } }>('/api/sync/pull', async (req, reply) => {
     const after = Number(req.query.after ?? 0);
     if (!Number.isSafeInteger(after) || after < 0) return reply.code(400).send({ error: 'bad request' });
+    // This month's AI spending record exists before the device asks for changes.
+    await ai.refreshBudget(req.session!.userId);
     return pullChanges(db, req.session!.userId, after);
   });
 
@@ -240,10 +266,13 @@ export async function buildApp(config: Config, db: Db, logger: FastifyServerOpti
       await lockChanges(tx);
       await tx.query('delete from accounts where id = $1', [session.userId]);
     });
+    await removeAccountFiles(config.filesDir, session.userId);
     req.log.info({}, 'account deleted');
     clearSessionCookie(reply);
     return { ok: true };
   });
+
+  materialRoutes(app, config, db, { nudge: () => worker.nudge(), notify: (userId) => hub.notify(userId) });
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'not found' }));
 
@@ -266,5 +295,5 @@ export async function buildApp(config: Config, db: Db, logger: FastifyServerOpti
     });
   }
 
-  return { app, hub };
+  return { app, hub, ai, worker };
 }
