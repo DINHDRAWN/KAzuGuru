@@ -44,8 +44,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       AI_PROVIDER: ${AI_PROVIDER:-anthropic}
       AI_API_KEY: ${AI_API_KEY:-}
-      AI_MODEL_LABELS: ${AI_MODEL_LABELS:-claude-haiku-5-5}
-      AI_MODEL_MAIN: ${AI_MODEL_MAIN:-claude-opus-5-5}
+      # Empty: the server picks the default models of the provider.
+      AI_MODEL_LABELS: ${AI_MODEL_LABELS:-}
+      AI_MODEL_MAIN: ${AI_MODEL_MAIN:-}
       AI_MONTHLY_LIMIT_EUR: ${AI_MONTHLY_LIMIT_EUR:-10}
       AI_USD_TO_EUR: ${AI_USD_TO_EUR:-1}
     ports:

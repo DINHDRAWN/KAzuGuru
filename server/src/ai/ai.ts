@@ -6,6 +6,7 @@ import { lockChanges, transaction, type Db, type Tx } from '../db/db.ts';
 import { serverStamps, serverUpdate } from '../sync/server-write.ts';
 import { AnthropicProvider } from './anthropic.ts';
 import { FakeProvider } from './fake.ts';
+import { GeminiProvider } from './gemini.ts';
 import { costEur, hasPrice, maxCostEur } from './prices.ts';
 import { AiNotSetUpError, type AiProvider, type AiRequest, type AiUsage } from './provider.ts';
 
@@ -19,7 +20,8 @@ export class BudgetExceededError extends Error {
 
 export function createProvider(config: AiConfig): AiProvider | null {
   if (config.provider === 'fake') return new FakeProvider();
-  return config.apiKey ? new AnthropicProvider(config, config.apiKey) : null;
+  if (!config.apiKey) return null;
+  return config.provider === 'gemini' ? new GeminiProvider(config, config.apiKey) : new AnthropicProvider(config, config.apiKey);
 }
 
 /** The month of a time in the server's time zone, and when it began. */
@@ -76,7 +78,9 @@ export class Ai {
     const provider = this.provider;
     if (!provider) throw new AiNotSetUpError();
     const model = provider.modelId(request.role);
-    if (!hasPrice(model)) throw new Error(`No price for model ${model}; it is not called.`);
+    if (!hasPrice(model)) {
+      throw new AiNotSetUpError(`The AI model ${model} has no price in the app, so it is not used. Choose another model on the mini PC.`);
+    }
     const reservation = maxCostEur(model, request, this.config.usdToEur);
     const usageId = await this.reserve(userId, purpose, model, reservation);
     try {

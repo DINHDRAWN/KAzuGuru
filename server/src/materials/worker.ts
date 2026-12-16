@@ -1,5 +1,5 @@
 import { BudgetExceededError } from '../ai/ai.ts';
-import { AiAnswerError, AiNotSetUpError, AiRefusedError } from '../ai/provider.ts';
+import { AiAccountError, AiAnswerError, AiBusyError, AiNotSetUpError, AiRefusedError } from '../ai/provider.ts';
 import { serverUpdate } from '../sync/server-write.ts';
 import { ExtractError } from './extract.ts';
 import { runJob, type JobRow, type WorkContext } from './process.ts';
@@ -8,13 +8,18 @@ type Log = { warn: (o: object, msg: string) => void; info: (o: object, msg: stri
 
 /** Errors that will not go away by trying again soon. */
 function permanent(error: unknown): boolean {
-  return error instanceof ExtractError || error instanceof AiNotSetUpError || error instanceof AiRefusedError;
+  return (
+    error instanceof ExtractError ||
+    error instanceof AiNotSetUpError ||
+    error instanceof AiAccountError ||
+    error instanceof AiRefusedError
+  );
 }
 
 /** The reason of a failure, in words for the user (C3). */
 export function userMessage(error: unknown): string {
   if (error instanceof ExtractError) return 'The file could not be read. Check that it opens on your computer, then add it again.';
-  if (error instanceof AiNotSetUpError) return error.message;
+  if (error instanceof AiNotSetUpError || error instanceof AiAccountError) return error.message;
   if (error instanceof AiRefusedError) return 'The AI declined to read this file.';
   if (error instanceof AiAnswerError) return 'The AI answer could not be used. Try again.';
   return 'The AI could not be reached. Try again later.';
@@ -24,6 +29,9 @@ const MAX_ATTEMPTS = 3;
 const TICK_MS = 2000;
 /** A job stopped by the monthly limit looks again this often, so it continues next month by itself. */
 const BUDGET_RECHECK_MS = 10 * 60_000;
+/** Waits after a rate limit: at least a minute, at most an hour, then the provider is asked again. */
+const BUSY_MIN_MS = 60_000;
+const BUSY_MAX_MS = 60 * 60_000;
 
 /**
  * Runs server jobs one after the other (SPEC: the server keeps working when the app is closed).
@@ -112,6 +120,16 @@ export class Worker {
         [job.id, BUDGET_RECHECK_MS / 1000],
       );
       if (job.material_id) await this.setMaterial(job, { status: 'waiting_for_budget' });
+      return;
+    }
+    if (error instanceof AiBusyError) {
+      // A rate limit (a free tier's quota, for example) is not a failure: wait, then continue.
+      const waitMs = Math.min(BUSY_MAX_MS, Math.max(BUSY_MIN_MS, error.retryAfterMs));
+      this.log.info({ job: job.id, kind: job.kind, waitSeconds: Math.round(waitMs / 1000) }, 'AI provider busy, job waits');
+      await db.query(
+        `update jobs set status = 'queued', run_after = now() + make_interval(secs => $2), updated_at = now() where id = $1`,
+        [job.id, waitMs / 1000],
+      );
       return;
     }
     const attempts = job.attempts + 1;

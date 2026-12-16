@@ -48,9 +48,20 @@ A phone cannot use this yet: it needs HTTPS, which Tailscale Serve on the mini P
 
 Without an API key, files are still uploaded and split into pages, but reading pages with little text and matching pages to topics stop with "The AI is not set up yet".
 
-1. Get an API key in the Anthropic console, and set a monthly spending limit there too, as a second safety net.
-2. Put it into `.env` as `AI_API_KEY=...`. The models are set there as well: `AI_MODEL_LABELS` (default `claude-haiku-5-5`, for reading and matching pages) and `AI_MODEL_MAIN` (default `claude-opus-5-5`, for exercises and grading from milestone 5).
+Two providers work, set with `AI_PROVIDER` in `.env`:
+
+| `AI_PROVIDER` | Key from | Default models (`AI_MODEL_LABELS` / `AI_MODEL_MAIN`) | Cost |
+|---|---|---|---|
+| `anthropic` (default) | Anthropic console (Claude API) | `claude-haiku-5-5` / `claude-opus-5-5` | Paid; matching a 100-page script costs about €0.01–0.03 |
+| `gemini` | Google AI Studio (Gemini API) | `gemini-3.5-flash-lite` / `gemini-3.8-flash` | Free tier with rate limits, or paid |
+
+1. Get an API key from the provider. For a paid account, also set a monthly spending limit in its console, as a second safety net.
+2. Put both into `.env`, for example `AI_PROVIDER=gemini` and `AI_API_KEY=...`. Leave `AI_MODEL_LABELS` (reading and matching pages) and `AI_MODEL_MAIN` (exercises and grading, from milestone 5) empty for the defaults above.
 3. `docker compose up -d` to start the server with it. Files that stopped can be tried again from the course's Material tab.
+
+**Gemini's free tier:** when its rate limit or daily quota is reached, the work waits (at least a minute, as long as Google asks) and continues by itself; the file stays "processing". Google's terms for free use say that Google may use what is sent to improve its products and that people may read it. In the EU, Switzerland and the UK, the terms have said that the paid-service data protection applies to free use too; check the current terms before uploading material you do not want shared. The app counts Gemini costs at Google's paid prices even on the free tier, so the AI spending screen shows what the work would cost, not what is charged.
+
+A model the app has no price for is never called (`server/src/ai/prices.ts` lists the known ones). A wrong key, or an account without credit, makes the file fail with "The AI provider refused the API key or the account".
 
 The key stays on the server; the app never sees it. Every AI call first reserves the most it can cost and is not made if that would pass the monthly limit (default €10, changed under Settings › AI spending). Costs are counted with 1 US dollar = 1 euro unless `AI_USD_TO_EUR` says otherwise, so they are a little overstated. Before a job estimated above €0.50, or above what is left of the limit, the file waits with its estimate and a Start button.
 
@@ -82,7 +93,8 @@ The development server does not register the offline service worker. To try offl
   - A 100-page PDF is processed. Its pages without text are read by the AI, every page is matched only to the course's own topics, and the source page view moves between pages.
   - An upload interrupted by a lost connection and by closing the app continues where it stopped. The server receives the file once, identical.
   - With a small limit, the file first waits with its estimate. After Start, the work stops at the limit, studying offline still works, and a higher limit lets it finish.
-- `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions.
+- `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions, waiting when the provider is busy, failing at once for a refused key.
+- `server/src/ai/gemini.test.ts`: the Gemini adapter against a local stand-in for Google's API (no network): the key only in a header, the fixed answer form, blocked and cut-off answers, rate limits, refused keys, and choosing the provider in `.env`.
 - `e2e/m2-setup.spec.ts`: creating the account on the login screen, only once, on a fresh server.
 - `e2e/m2-account.spec.ts`: wrong password, staying logged in, a new password set while offline, logging out with waiting changes, the live activity log, export, account deletion.
 - `e2e/m1-screens.spec.ts`, `e2e/app-update.spec.ts`: the screens of milestone 1, the dark theme, the manifest, and updates to a new app version.
@@ -110,4 +122,4 @@ The app icons in `app/public/icons` are copies of `design/icons`; a test checks 
 ## Needed later
 
 - The rest of milestone 2: the mini PC with Debian 12, Docker and Tailscale, and a backup drive or cloud store. `docs/SETUP.md` follows with that step.
-- Real AI use: an API key from Anthropic, with a spending limit set in its console (see "The AI").
+- Real AI use: an API key from Anthropic or Google AI Studio (see "The AI").

@@ -42,11 +42,33 @@ export class AiRefusedError extends Error {
   }
 }
 
-/** No API key on the server yet. */
+/** No API key on the server yet, or a model the app has no price for. */
 export class AiNotSetUpError extends Error {
-  constructor() {
-    super('The AI is not set up yet. Add an API key on the mini PC.');
+  constructor(message = 'The AI is not set up yet. Add an API key on the mini PC.') {
+    super(message);
     this.name = 'AiNotSetUpError';
+  }
+}
+
+/** The provider turned down the key or the account: wrong key, no credit left, or not offered here. */
+export class AiAccountError extends Error {
+  constructor() {
+    super('The AI provider refused the API key or the account. Check both on the mini PC.');
+    this.name = 'AiAccountError';
+  }
+}
+
+/**
+ * The provider is busy or a rate limit is reached (a free tier's daily quota, for example).
+ * The work waits and continues by itself; this is not a failure.
+ */
+export class AiBusyError extends Error {
+  readonly retryAfterMs: number;
+
+  constructor(retryAfterMs: number) {
+    super('The AI provider is busy or its rate limit is reached.');
+    this.name = 'AiBusyError';
+    this.retryAfterMs = retryAfterMs;
   }
 }
 

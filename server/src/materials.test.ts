@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakeProvider } from './ai/fake.ts';
+import { AiAccountError, AiBusyError } from './ai/provider.ts';
 import { splitText, TEXT_PAGE_CHARS } from './materials/extract.ts';
 import { matchedTopics, matchRequest, matchSchema } from './materials/prompts.ts';
 import { changeOf, createAccount, loginDevice, pull, push, testServer, type Device, type TestServer } from '../test/helpers.ts';
@@ -159,6 +160,49 @@ describe('C3: processing, matching and progress', () => {
     const file = records.filter((r: { table: string; record: { id: string } }) => r.table === 'materials' && r.record.id === id).at(-1);
     expect(file.record).toMatchObject({ status: 'ready', page_count: 4 });
     expect(file.record).not.toHaveProperty('received');
+  });
+
+  it('waits when the AI provider is busy or out of free quota, then continues by itself', async () => {
+    const structured = fake.generateStructured.bind(fake);
+    let busy = 2;
+    fake.generateStructured = async (request, schema) => {
+      if (busy > 0) {
+        busy--;
+        throw new AiBusyError(120_000);
+      }
+      return structured(request, schema);
+    };
+    const content = textFile([['Routing'], ['Switching']]);
+    const id = await addFile(content);
+    await uploadAll(id, content);
+    await server.worker.drain();
+
+    // Not a failure: the job waits about as long as the provider asked, and keeps its attempts.
+    expect(await material(id)).toMatchObject({ status: 'processing', error: null });
+    const job = (await server.db.query(`select status, attempts, extract(epoch from run_after - now())::float8 as wait from jobs where material_id = $1`, [id])).rows[0];
+    expect(job).toMatchObject({ status: 'queued', attempts: 0 });
+    expect(job.wait).toBeGreaterThan(110);
+    expect(job.wait).toBeLessThan(130);
+
+    // Twice busy would have been two of three attempts; it still finishes.
+    for (let i = 0; i < 2; i++) {
+      await server.db.query(`update jobs set run_after = now() where material_id = $1`, [id]);
+      await server.worker.drain();
+    }
+    expect(await material(id)).toMatchObject({ status: 'ready', error: null });
+    expect(await spent()).toBeGreaterThan(0);
+  });
+
+  it('fails at once with a clear reason when the provider refuses the key', async () => {
+    fake.generateStructured = async () => {
+      throw new AiAccountError();
+    };
+    const content = textFile([['Routing']]);
+    const id = await addFile(content);
+    await uploadAll(id, content);
+    await server.worker.drain();
+    expect(await material(id)).toMatchObject({ status: 'failed' });
+    expect((await material(id)).error).toMatch(/refused the API key/);
   });
 
   it('continues an interrupted job without processing a page twice', async () => {

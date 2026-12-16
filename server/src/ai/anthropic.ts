@@ -3,7 +3,9 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
 import type { AiConfig } from '../config.ts';
 import {
+  AiAccountError,
   AiAnswerError,
+  AiBusyError,
   AiRefusedError,
   type AiContent,
   type AiModelRole,
@@ -37,23 +39,41 @@ export class AnthropicProvider implements AiProvider {
   }
 
   async generateText(request: AiRequest): Promise<{ text: string; usage: AiUsage }> {
-    const response = await this.client.messages.create({
-      ...this.params(request),
-      output_config: { effort: effortFor(request.role) },
-    });
+    const response = await mapErrors(() =>
+      this.client.messages.create({
+        ...this.params(request),
+        output_config: { effort: effortFor(request.role) },
+      }),
+    );
     check(response.stop_reason);
     const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     return { text, usage: usageOf(response.usage) };
   }
 
   async generateStructured<T>(request: AiRequest, schema: z.ZodType<T>): Promise<{ data: T; usage: AiUsage }> {
-    const response = await this.client.messages.parse({
-      ...this.params(request),
-      output_config: { effort: effortFor(request.role), format: zodOutputFormat(schema) },
-    });
+    const response = await mapErrors(() =>
+      this.client.messages.parse({
+        ...this.params(request),
+        output_config: { effort: effortFor(request.role), format: zodOutputFormat(schema) },
+      }),
+    );
     check(response.stop_reason);
     if (response.parsed_output == null) throw new AiAnswerError('not in the required form');
     return { data: response.parsed_output as T, usage: usageOf(response.usage) };
+  }
+}
+
+/** After the SDK's own retries: rate limits and overload wait in the worker; a bad key fails. */
+async function mapErrors<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError || (error instanceof Anthropic.APIError && error.status === 529)) {
+      const seconds = Number(error.headers?.get('retry-after'));
+      throw new AiBusyError(seconds > 0 ? seconds * 1000 : 60_000);
+    }
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) throw new AiAccountError();
+    throw error;
   }
 }
 

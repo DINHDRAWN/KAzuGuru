@@ -1,6 +1,6 @@
 # KAzuGuru specification
 
-Version of 16 December 2026, with the data model changes agreed for milestone 2. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
+Version of 16 December 2026, with the data model changes agreed for milestone 2 and Gemini as a second AI provider. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
 
 ## Summary
 
@@ -41,7 +41,7 @@ A course can be added at any time, so the networks decision does not affect the 
 | Mini PC hardware and system | Linux, at least 4 GB of memory, always on | Windows or less memory needs a different setup |
 | Backup location | An external drive or cloud storage, not chosen yet | Without one, a broken disk loses the uploads |
 | Language | Interface in English; exercises in the language of the course material | A German interface needs a second set of interface texts |
-| AI provider | Claude API, behind a layer that allows others | Another provider needs its own adapter and a new quality check |
+| AI provider | Claude API or Gemini API (chosen on the mini PC), behind a layer that allows others | Another provider needs its own adapter and a new quality check |
 
 ## Features
 

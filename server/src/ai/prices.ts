@@ -1,7 +1,7 @@
 import type { AiRequest, AiUsage } from './provider.ts';
 
 /**
- * Prices in US dollars per million tokens (Anthropic first-party rates). A model without a price
+ * Prices in US dollars per million tokens, at the providers' own rates. A model without a price
  * is never called: its cost could not be held under the monthly limit (rule 6).
  */
 interface Price {
@@ -15,6 +15,16 @@ const PRICES: Record<string, Price> = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5, longPrompt: { above: 100_000, input: 0.5, output: 2.5 } },
   'claude-sonnet-5-5': { input: 2, output: 10 },
   'claude-opus-5-5': { input: 4, output: 20 },
+  // Gemini API paid rates (Google's pricing page, December 2026; thinking counts as output).
+  // On the free tier nothing is charged; the app still counts these prices, as an upper bound.
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  // gemini-3.8-flash costs half until 31 December 2026; the price from 1 January 2027 is used.
+  'gemini-3.8-flash': { input: 1.5, output: 7.5 },
+  'gemini-3.1-pro-preview': { input: 2, output: 12, longPrompt: { above: 200_000, input: 4, output: 18 } },
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+  'gemini-4-neon': { input: 3, output: 15 },
+  'gemini-4-carbon': { input: 4, output: 20 },
   // The fake provider of the tests: fixed fake prices, high enough to reach small limits.
   fake: { input: 1, output: 5 },
 };
