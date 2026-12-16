@@ -16,6 +16,14 @@ export class LoginRequiredError extends Error {
   }
 }
 
+/** Someone created the account in the meantime; log in instead. */
+export class AccountExistsError extends Error {
+  constructor() {
+    super('account exists');
+    this.name = 'AccountExistsError';
+  }
+}
+
 export class WrongLoginError extends Error {
   constructor() {
     super('wrong login or password');
@@ -55,6 +63,22 @@ export const api = {
       if (error instanceof LoginRequiredError) throw new WrongLoginError();
       throw error;
     }
+  },
+  /** G1: whether the single account still has to be created. */
+  setupState: () => call<{ accountExists: boolean }>('/api/setup'),
+  async createAccount(request: LoginRequest): Promise<SessionInfo> {
+    const response = await fetch('/api/setup', {
+      method: 'POST',
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    }).catch(() => {
+      throw new ServerAwayError('server not reachable');
+    });
+    if (response.status === 409) throw new AccountExistsError();
+    if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
+    return (await response.json()) as SessionInfo;
   },
   logout: () => call<{ ok: true }>('/api/logout', { method: 'POST', body: '{}' }),
   deleteAccount: (login: string) => call<{ ok: true }>('/api/account/delete', { method: 'POST', body: JSON.stringify({ login }) }),

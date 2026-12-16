@@ -1,14 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import fastifyCookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyServerOptions } from 'fastify';
-import type { SessionInfo } from '@kazuguru/shared';
-import { deleteAccountRequestSchema, loginRequestSchema, pushRequestSchema } from '@kazuguru/shared/schemas';
+import type { DeviceKind, SessionInfo } from '@kazuguru/shared';
+import { deleteAccountRequestSchema, loginRequestSchema, pushRequestSchema, setupRequestSchema } from '@kazuguru/shared/schemas';
 import { logActivity } from './activity/log.ts';
-import { DUMMY_HASH, verifyPassword } from './auth/password.ts';
+import { DUMMY_HASH, hashPassword, verifyPassword } from './auth/password.ts';
 import { COOKIE_MAX_AGE_SECONDS, deviceName, hashToken, newSessionToken, SESSION_COOKIE } from './auth/session.ts';
 import type { Config } from './config.ts';
-import { lockChanges, transaction, type Db } from './db/db.ts';
+import { lockChanges, transaction, type Db, type Tx } from './db/db.ts';
 import { ChangeHub } from './sync/hub.ts';
 import { applyPush, pullChanges, type Session } from './sync/sync.ts';
 
@@ -19,7 +20,7 @@ declare module 'fastify' {
 }
 
 /** Routes anyone may call. Every other /api route needs a login, even inside the private network. */
-const PUBLIC = new Set(['/api/health', '/api/login']);
+const PUBLIC = new Set(['/api/health', '/api/login', '/api/setup']);
 
 /**
  * Log lines carry only the method, the path without its query, the status and the time taken:
@@ -91,6 +92,33 @@ export async function buildApp(config: Config, db: Db, logger: FastifyServerOpti
   // Called every few seconds by Docker; not worth a log line.
   app.get('/api/health', { logLevel: 'silent' }, async () => ({ ok: true }));
 
+  /**
+   * Registers a device with the account, gives it a session if `token` is set, and logs the event.
+   * Returns the device's name.
+   */
+  async function recordDevice(
+    tx: Tx,
+    accountId: string,
+    device: { id: string; kind: DeviceKind },
+    token: string | null,
+    event: 'logged in' | 'wrong password',
+  ): Promise<string> {
+    const existing = await tx.query<{ name: string; user_id: string }>('select name, user_id from devices where id = $1', [device.id]);
+    const keep = existing.rows[0]?.user_id === accountId ? existing.rows[0].name : null;
+    const name = keep ?? (await deviceName(tx, accountId, device.kind, device.id));
+    await tx.query(
+      `insert into devices (id, user_id, name, kind, session_hash, session_created_at, last_seen_at)
+       values ($1, $2, $3, $4, $5, case when $5::text is null then null else now() end, now())
+       on conflict (id) do update set user_id = excluded.user_id, name = excluded.name, kind = excluded.kind,
+         session_hash = coalesce(excluded.session_hash, devices.session_hash),
+         session_created_at = coalesce(excluded.session_created_at, devices.session_created_at),
+         last_seen_at = now(), updated_at = now(), deleted_at = null`,
+      [device.id, accountId, name, device.kind, token ? hashToken(token, config.sessionSecret) : null],
+    );
+    await logActivity(tx, { event, userId: accountId, device: { id: device.id, name } });
+    return name;
+  }
+
   /** G1: one screen, login name and password. No limit on tries (G4); every wrong try is logged (L2). */
   app.post('/api/login', async (req, reply) => {
     const parsed = loginRequestSchema.safeParse(req.body);
@@ -110,32 +138,47 @@ export async function buildApp(config: Config, db: Db, logger: FastifyServerOpti
       return reply.code(401).send({ error: 'wrong login or password' });
     }
 
-    const token = newSessionToken();
-    const name = await transaction(db, async (tx) => {
-      const existing = await tx.query<{ name: string; user_id: string }>('select name, user_id from devices where id = $1', [device.id]);
-      const keep = existing.rows[0]?.user_id === account.id ? existing.rows[0].name : null;
-      const deviceNameValue = keep ?? (await deviceName(tx, account.id, device.kind, device.id));
-      await tx.query(
-        `insert into devices (id, user_id, name, kind, session_hash, session_created_at, last_seen_at)
-         values ($1, $2, $3, $4, $5, case when $5::text is null then null else now() end, now())
-         on conflict (id) do update set user_id = excluded.user_id, name = excluded.name, kind = excluded.kind,
-           session_hash = coalesce(excluded.session_hash, devices.session_hash),
-           session_created_at = coalesce(excluded.session_created_at, devices.session_created_at),
-           last_seen_at = now(), updated_at = now(), deleted_at = null`,
-        [device.id, account.id, deviceNameValue, device.kind, valid ? hashToken(token, config.sessionSecret) : null],
-      );
-      await logActivity(tx, {
-        event: valid ? 'logged in' : 'wrong password',
-        userId: account.id,
-        device: { id: device.id, name: deviceNameValue },
-      });
-      return deviceNameValue;
-    });
+    const token = valid ? newSessionToken() : null;
+    const name = await transaction(db, (tx) => recordDevice(tx, account.id, device, token, valid ? 'logged in' : 'wrong password'));
     hub.notify(account.id);
-    if (!valid) return reply.code(401).send({ error: 'wrong login or password' });
+    if (!token) return reply.code(401).send({ error: 'wrong login or password' });
 
     setSessionCookie(reply, token);
     const info: SessionInfo = { account: { id: account.id, login: account.login }, device: { id: device.id, name } };
+    return info;
+  });
+
+  /** G1: whether the account still has to be created; then the login screen offers it. */
+  app.get('/api/setup', async () => {
+    const r = await db.query('select 1 from accounts where deleted_at is null limit 1');
+    return { accountExists: (r.rowCount ?? 0) > 0 };
+  });
+
+  /**
+   * G1: creates the single account, only while none exists. Afterwards the account is changed
+   * only with the command on the mini PC.
+   */
+  app.post('/api/setup', async (req, reply) => {
+    const parsed = setupRequestSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'bad request' });
+    const { login, password, device } = parsed.data;
+    const hash = await hashPassword(password);
+    const token = newSessionToken();
+    const created = await transaction(db, async (tx) => {
+      // Two devices trying at the same moment: only the first one creates the account.
+      await tx.query('select pg_advisory_xact_lock(2)');
+      const exists = await tx.query('select 1 from accounts where deleted_at is null limit 1');
+      if (exists.rowCount) return null;
+      const id = randomUUID();
+      await tx.query('insert into accounts (id, login, password_hash, password_set_at) values ($1, $2, $3, now())', [id, login, hash]);
+      await logActivity(tx, { event: 'account created', userId: id, device: { id: device.id, name: device.kind } });
+      const name = await recordDevice(tx, id, device, token, 'logged in');
+      return { id, name };
+    });
+    if (!created) return reply.code(409).send({ error: 'account exists' });
+    hub.notify(created.id);
+    setSessionCookie(reply, token);
+    const info: SessionInfo = { account: { id: created.id, login }, device: { id: device.id, name: created.name } };
     return info;
   });
 

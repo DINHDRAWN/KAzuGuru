@@ -26,6 +26,11 @@ export function Topics() {
 
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
+  // The deleted row is gone; put the keyboard focus on Undo once the bar is there.
+  useEffect(() => {
+    if (undo) undoButton.current?.focus();
+  }, [undo]);
+
   if (course === undefined || topics === undefined) return null;
   if (course === null) return <CourseNotFound />;
 
@@ -49,8 +54,6 @@ export function Topics() {
     window.clearTimeout(undoTimer.current);
     setUndo({ id: topic.id, name: topic.name });
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
-    // The row is gone; put the keyboard focus on Undo instead.
-    requestAnimationFrame(() => undoButton.current?.focus());
   }
 
   async function undoDelete() {

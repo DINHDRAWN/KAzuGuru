@@ -27,8 +27,8 @@ All commands run in this folder.
 1. **Settings, once:** copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `SESSION_SECRET` and `BACKUP_PASSWORD` with long random values, for example from `openssl rand -hex 32`. Never commit `.env`. Keep `BACKUP_PASSWORD` somewhere safe as well: without it the backups cannot be read.
 2. **Start:** `docker compose up -d --build`. The server and its database start, and start again by themselves after a restart of the computer.
 3. **Backup repository, once:** `docker compose exec server npm run backup -- init`
-4. **Your account, once:** `docker compose exec server npm run account`. It asks for a login name and a password.
-5. **Open** http://localhost:3000 in Chrome or Edge, log in, and install the app with the icon in the address bar.
+4. **Open** http://localhost:3000 in Chrome or Edge. As long as no account exists, the screen offers **Create account**: choose a login name and a password (at least 8 characters). After that, the screen only logs in. Do this right after starting the server, so nobody else creates the account first. (Alternatively: `docker compose exec server npm run account`.)
+5. **Install** the app with the icon in the address bar.
 
 | What | Command |
 |---|---|
@@ -39,7 +39,7 @@ All commands run in this folder.
 | Back up now | `docker compose exec server npm run backup -- run` (also runs every night at 03:00) |
 | Restore into an empty database | `docker compose exec server npm run backup -- restore --database NAME` (add `--files` for uploaded files) |
 
-Backups are encrypted with restic and kept as 7 daily, 4 weekly and 12 monthly copies in `BACKUP_DIR` (default `backups/`). Every backup, and every failed one, appears under Settings › Activity.
+Backups are encrypted with restic and kept as 7 daily, 4 weekly and 12 monthly copies in `BACKUP_DIR` (default `backups/`). Every backup, and every failed one, appears under Settings › Activity. Backups and restores take turns; a backup interrupted by a power cut does not block the next one. Use only the commands above on the backup repository: a backup clears every restic lock it finds, so a restic command run by hand at the same moment could be disturbed.
 
 A phone cannot use this yet: it needs HTTPS, which Tailscale Serve on the mini PC provides (next step of milestone 2).
 
@@ -67,6 +67,7 @@ The development server does not register the offline service worker. To try offl
   - Of two edits to the same name, the newest wins, in both orders.
   - A failed sync and a failed backup appear in red in Activity.
   - A backup restores into an empty database and matches the original.
+- `e2e/m2-setup.spec.ts`: creating the account on the login screen, only once, on a fresh server.
 - `e2e/m2-account.spec.ts`: wrong password, staying logged in, a new password set while offline, logging out with waiting changes, the live activity log, export, account deletion.
 - `e2e/m1-screens.spec.ts`, `e2e/app-update.spec.ts`: the screens of milestone 1, the dark theme, the manifest, and updates to a new app version.
 - `server/src/app.test.ts`:

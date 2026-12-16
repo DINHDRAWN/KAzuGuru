@@ -32,7 +32,12 @@ test.afterEach(async () => {
   await context?.close();
   context = null;
   await stopServer();
-  if (profile) rmSync(profile, { recursive: true, force: true });
+  // Windows may still hold a file of the closed browser for a moment; temporary folders are best effort.
+  try {
+    if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    // Left for the system to clean up.
+  }
   profile = null;
 });
 

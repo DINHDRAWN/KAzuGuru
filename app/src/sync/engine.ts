@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie';
-import { mergeRecords, PUSH_LIMIT, type PulledRecord, type SyncedRecord } from '@kazuguru/shared';
+import { mergeRecords, PUSH_LIMIT, type PulledRecord, type SessionInfo, type SyncedRecord } from '@kazuguru/shared';
 import { logDeviceEvent, purgeOldActivity } from '../db/activity.ts';
 import { db, deviceId, getMeta, setMeta } from '../db/db.ts';
 import { deviceType } from '../lib/device.ts';
@@ -214,7 +214,15 @@ export class SyncEngine {
 
   /** G1 */
   async login(login: string, password: string): Promise<void> {
-    const info = await api.login({ login, password, device: { id: deviceId(), kind: deviceType() } });
+    await this.startSession(await api.login({ login, password, device: { id: deviceId(), kind: deviceType() } }));
+  }
+
+  /** G1: creates the single account, while none exists, and logs this device in. */
+  async createAccount(login: string, password: string): Promise<void> {
+    await this.startSession(await api.createAccount({ login, password, device: { id: deviceId(), kind: deviceType() } }));
+  }
+
+  private async startSession(info: SessionInfo): Promise<void> {
     await setMeta(SESSION_KEY, {
       state: 'active',
       accountId: info.account.id,

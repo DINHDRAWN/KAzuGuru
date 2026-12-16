@@ -25,6 +25,8 @@ services:
       retries: 30
 
   server:
+    # A fixed name, so restic can tell which of its locks belong to processes that have ended.
+    hostname: kazuguru-server
     build:
       context: .
       dockerfile: server/Dockerfile

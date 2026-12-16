@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { DEVICE_EVENTS, PUSH_LIMIT, type DeviceEvent } from './sync.ts';
 import { COURSE_LANGUAGES, DEVICE_KINDS, type SyncedTable } from './types.ts';
-import { isDateOnly, NAME_MAX_LENGTH } from './validation.ts';
+import { isDateOnly, MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH } from './validation.ts';
 
 const iso = z.iso.datetime({ offset: true });
 const name = z.string().trim().min(1).max(NAME_MAX_LENGTH);
@@ -66,5 +66,12 @@ export const loginRequestSchema = z.object({
   device: z.object({ id: z.uuid(), kind: z.enum(DEVICE_KINDS) }),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+/** G1: creating the single account from the login screen, while none exists. */
+export const setupRequestSchema = z.object({
+  login: z.string().trim().min(1).max(200),
+  password: z.string().min(MIN_PASSWORD_LENGTH).max(1000),
+  device: z.object({ id: z.uuid(), kind: z.enum(DEVICE_KINDS) }),
+});
 
 export const deleteAccountRequestSchema = z.object({ login: z.string().min(1).max(200) });

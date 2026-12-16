@@ -108,7 +108,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 
 | ID | Requirement |
 |---|---|
-| G1 | Log in with a login name and a password on one screen; a command on the mini PC creates the single account and sets a new password |
+| G1 | Log in with a login name and a password on one screen. While no account exists, the same screen offers to create the single account, once; a command on the mini PC can also create it and sets a new password |
 | G2 | Stay logged in until the user logs out or sets a new password; the login does not expire |
 | G3 | After a new password is set, show the same login screen on every device; changes waiting there are kept and sent after logging in |
 | G4 | Do not limit the number of tries; the server can only be reached through the private network |
@@ -317,7 +317,7 @@ The API key stays on the server, course material stays private, and AI spending 
 
 **Security**
 
-- The app requires a login. There is no sign-up page: the single account is created with a command on the mini PC, and its password is stored only as a hash.
+- The app requires a login. There is no open sign-up: only while no account exists does the login screen offer to create the single account, so create it right after setting up the mini PC. A command on the mini PC can also create it and sets a new password. The password is stored only as a hash.
 - The server checks the login on every request, even inside the private network. The API key is in a settings file on the mini PC, never in the code.
 - Text inside uploaded files is treated as material, never as instructions to the AI.
 - AI output is cleaned before it is displayed, so it cannot run code in the app.

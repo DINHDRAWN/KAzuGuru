@@ -14,6 +14,8 @@ import { setState, type Db } from '../db/db.ts';
 
 export const LAST_BACKUP_KEY = 'last_backup_attempt';
 const STAGING = '/tmp/kazuguru-backup';
+/** Waits briefly for a repository lock, for example while someone checks the backup by hand. */
+const WAIT_FOR_LOCK = ['--retry-lock', '2m'];
 const DUMP_NAME = 'database.dump';
 
 class CommandError extends Error {
@@ -68,6 +70,7 @@ export function reasonFor(error: unknown): string {
   if (error.command.startsWith('pg_')) return 'database could not be read';
   if (/wrong password|no key found/.test(text)) return 'wrong backup password';
   if (/no space left/.test(text)) return 'backup drive is full';
+  if (/already locked/.test(text)) return 'another backup is still running';
   if (/does not exist|unable to open config|is there a repository|no such file|permission denied/.test(text)) {
     return 'backup location not reachable';
   }
@@ -104,6 +107,32 @@ export async function runBackup(
   db: Db,
   log: { warn: (o: object, msg: string) => void },
 ): Promise<BackupResult> {
+  return withBackupTurn(config, () => backupNow(config, db, log));
+}
+
+/**
+ * One backup or restore at a time, also across processes (the nightly backup and one started by
+ * hand). The database releases this lock by itself if the process dies, so it never goes stale.
+ * While it is held, no other KAzuGuru backup runs, so any restic lock left in the repository is
+ * from a backup that was stopped, for example by a power cut, and is removed.
+ */
+async function withBackupTurn<T>(config: Config, work: () => Promise<T>): Promise<T> {
+  const turn = new pg.Client({ connectionString: config.databaseUrl });
+  await turn.connect();
+  try {
+    await turn.query('select pg_advisory_lock(3)');
+    if (config.backupRepository && config.backupPassword) {
+      await run('restic', ['unlock', '--remove-all'], resticEnv(config)).catch(() => {
+        // An unreachable repository is reported by the step that needs it.
+      });
+    }
+    return await work();
+  } finally {
+    await turn.end();
+  }
+}
+
+async function backupNow(config: Config, db: Db, log: { warn: (o: object, msg: string) => void }): Promise<BackupResult> {
   await setState(db, LAST_BACKUP_KEY, new Date().toISOString());
   let result: BackupResult;
   try {
@@ -111,10 +140,14 @@ export async function runBackup(
     await rm(STAGING, { recursive: true, force: true });
     await mkdir(STAGING, { recursive: true });
     await run('pg_dump', ['--format=custom', '--no-owner', `--file=${join(STAGING, DUMP_NAME)}`], postgresEnv(config.databaseUrl));
-    await run('restic', ['backup', '--host', 'kazuguru', '--tag', 'kazuguru', STAGING, ...(await filesToBackUp(config))], restic);
     await run(
       'restic',
-      ['forget', '--host', 'kazuguru', '--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '12', '--prune'],
+      ['backup', ...WAIT_FOR_LOCK, '--host', 'kazuguru', '--tag', 'kazuguru', STAGING, ...(await filesToBackUp(config))],
+      restic,
+    );
+    await run(
+      'restic',
+      ['forget', ...WAIT_FOR_LOCK, '--host', 'kazuguru', '--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '12', '--prune'],
       restic,
     );
     result = { ok: true, detail: null };
@@ -139,10 +172,14 @@ export async function restoreBackup(
   options: { database: string; files: boolean; snapshot?: string },
 ): Promise<void> {
   if (!/^[a-z_][a-z0-9_]*$/.test(options.database)) throw new Error('Use a database name of lowercase letters, digits and _.');
+  await withBackupTurn(config, () => restoreNow(config, options));
+}
+
+async function restoreNow(config: Config, options: { database: string; files: boolean; snapshot?: string }): Promise<void> {
   const restic = resticEnv(config);
   const target = await mkdtemp(join(tmpdir(), 'kazuguru-restore-'));
   try {
-    await run('restic', ['restore', options.snapshot ?? 'latest', '--host', 'kazuguru', '--target', target], restic);
+    await run('restic', ['restore', ...WAIT_FOR_LOCK, options.snapshot ?? 'latest', '--host', 'kazuguru', '--target', target], restic);
 
     const admin = new pg.Client({ connectionString: config.databaseUrl });
     await admin.connect();

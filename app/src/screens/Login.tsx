@@ -1,51 +1,99 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { MIN_PASSWORD_LENGTH } from '@kazuguru/shared';
 import { AlertIcon, EyeIcon, EyeOffIcon } from '../components/Icons.tsx';
-import { ServerAwayError, WrongLoginError } from '../sync/api.ts';
+import { AccountExistsError, api, ServerAwayError, WrongLoginError } from '../sync/api.ts';
 import { sync, type SessionState } from '../sync/engine.ts';
 
+type LoginError = 'wrong' | 'away' | 'empty' | 'short' | 'mismatch' | 'exists';
+
+const MESSAGES: Record<LoginError, string> = {
+  wrong: 'Wrong login or password',
+  away: 'The server cannot be reached. Try again when you are online.',
+  empty: 'Enter your login and password.',
+  short: `Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`,
+  mismatch: 'The two passwords are not the same.',
+  exists: 'The account already exists. Log in with it.',
+};
+
 /**
- * G1: login name and password on one screen. There is no sign-up: the account is made on the
- * mini PC. After a new password (G3) the same screen appears; waiting changes are kept.
+ * G1: login name and password on one screen. While no account exists, the same screen creates
+ * it, once. After a new password (G3) the screen appears again; waiting changes are kept.
  */
 export function Login({ session }: { session: SessionState }) {
+  const [mode, setMode] = useState<'login' | 'create'>('login');
   const [login, setLogin] = useState(session.login ?? '');
   const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
   const [show, setShow] = useState(false);
-  const [error, setError] = useState<'wrong' | 'away' | 'empty' | null>(null);
+  const [error, setError] = useState<LoginError | null>(null);
   const [busy, setBusy] = useState(false);
+  const creating = mode === 'create';
 
   useEffect(() => {
     document.title = 'Log in · KAzuGuru';
-  }, []);
+    if (session.state !== 'none') return;
+    let active = true;
+    api
+      .setupState()
+      .then(({ accountExists }) => {
+        if (active && !accountExists) setMode('create');
+      })
+      .catch(() => {
+        // Offline: logging in shows the error when it is tried.
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.state]);
+
+  function fail(kind: LoginError, field: 'login' | 'password' | 'repeat' = 'password') {
+    setError(kind);
+    document.getElementById(field)?.focus();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!login.trim() || !password) {
-      setError('empty');
-      document.getElementById(login.trim() ? 'password' : 'login')?.focus();
-      return;
-    }
+    if (!login.trim()) return fail('empty', 'login');
+    if (!password) return fail('empty');
+    if (creating && password.length < MIN_PASSWORD_LENGTH) return fail('short');
+    if (creating && password !== repeat) return fail('mismatch', 'repeat');
+
     setBusy(true);
     setError(null);
     try {
-      await sync.login(login.trim(), password);
+      if (creating) await sync.createAccount(login.trim(), password);
+      else await sync.login(login.trim(), password);
     } catch (e) {
       setBusy(false);
       if (e instanceof WrongLoginError) {
-        setError('wrong');
         setPassword('');
-        document.getElementById('password')?.focus();
+        fail('wrong');
+      } else if (e instanceof AccountExistsError) {
+        setMode('login');
+        setPassword('');
+        setRepeat('');
+        fail('exists');
       } else if (e instanceof ServerAwayError) setError('away');
       else throw e;
     }
   }
+
+  const passwordInvalid = error === 'wrong' || error === 'short';
 
   return (
     <main className="login-screen">
       <header className="login-paper">
         <h1 className="login-title">KAzuGuru</h1>
       </header>
+      {creating && (
+        <div>
+          <h2 className="sync-heading">Create your account</h2>
+          <p className="login-note">
+            KAzuGuru has one account. You can create it here once; after that, this screen only logs in.
+          </p>
+        </div>
+      )}
       {session.state === 'expired' && (
         <p className="login-note" role="status">
           Log in again. The changes on this device are kept and sent after logging in.
@@ -76,10 +124,10 @@ export function Login({ session }: { session: SessionState }) {
               id="password"
               className="input"
               type={show ? 'text' : 'password'}
-              autoComplete="current-password"
+              autoComplete={creating ? 'new-password' : 'current-password'}
               value={password}
-              aria-invalid={error === 'wrong' ? true : undefined}
-              aria-describedby={error ? 'login-error' : undefined}
+              aria-invalid={passwordInvalid ? true : undefined}
+              aria-describedby={[creating ? 'password-hint' : '', error && !creating ? 'login-error' : ''].join(' ').trim() || undefined}
               onChange={(e) => setPassword(e.target.value)}
             />
             <button
@@ -91,22 +139,45 @@ export function Login({ session }: { session: SessionState }) {
               {show ? <EyeOffIcon /> : <EyeIcon />}
             </button>
           </div>
-          {error && (
-            <div id="login-error" className="error" role="alert">
-              <AlertIcon />
-              {error === 'wrong'
-                ? 'Wrong login or password'
-                : error === 'empty'
-                  ? 'Enter your login and password.'
-                  : 'The server cannot be reached. Try again when you are online.'}
+          {creating && (
+            <div id="password-hint" className="hint">
+              At least {MIN_PASSWORD_LENGTH} characters
             </div>
           )}
+          {error && !creating && <ErrorLine kind={error} />}
         </div>
+        {creating && (
+          <div className="field">
+            <label htmlFor="repeat" className="field-label">
+              Repeat the password
+            </label>
+            <input
+              id="repeat"
+              className="input"
+              type={show ? 'text' : 'password'}
+              autoComplete="new-password"
+              value={repeat}
+              aria-invalid={error === 'mismatch' ? true : undefined}
+              aria-describedby={error ? 'login-error' : undefined}
+              onChange={(e) => setRepeat(e.target.value)}
+            />
+            {error && <ErrorLine kind={error} />}
+          </div>
+        )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
+          {creating ? (busy ? 'Creating…' : 'Create account') : busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
       {error === 'wrong' && <p className="login-note">Forgotten? Set a new password on your mini PC.</p>}
     </main>
+  );
+}
+
+function ErrorLine({ kind }: { kind: LoginError }) {
+  return (
+    <div id="login-error" className="error" role="alert">
+      <AlertIcon />
+      {MESSAGES[kind]}
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { isPool, lockChanges, transaction, type Db, type Tx } from '../db/db.ts'
 
 /** Server events (L2). Only these names, so answers, questions and passwords never appear (L5). */
 export type ServerEvent =
+  | 'account created'
   | 'logged in'
   | 'wrong password'
   | 'new password set'
