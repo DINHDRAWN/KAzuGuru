@@ -13,7 +13,7 @@ A private study app that answers questions from your own course files and create
 | 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
 | 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
 | 3. Material | Built and tested: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
-| 4. Ask | Built and tested: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI: `npm run check:ask` (below) |
+| 4. Ask | Built and tested: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI passed on 17 December 2026: 25 of 25 with Gemini (`gemini-3.5-flash-lite` for answers) |
 | 5–7 | Not started. Their buttons are visible and say that they are not available yet. |
 
 ## Needs
@@ -60,7 +60,7 @@ Two providers work, set with `AI_PROVIDER` in `.env`:
 2. Put both into `.env`, for example `AI_PROVIDER=gemini` and `AI_API_KEY=...`. Leave `AI_MODEL_LABELS` (reading and matching pages) and `AI_MODEL_MAIN` (exercises and grading, from milestone 5) empty for the defaults above.
 3. `docker compose up -d` to start the server with it. Files that stopped can be tried again from the course's Material tab.
 
-**Gemini's free tier:** when its rate limit or daily quota is reached, the work waits (at least a minute, as long as Google asks) and continues by itself; the file stays "processing". Google's terms for free use say that Google may use what is sent to improve its products and that people may read it. In the EU, Switzerland and the UK, the terms have said that the paid-service data protection applies to free use too; check the current terms before uploading material you do not want shared. The app counts Gemini costs at Google's paid prices even on the free tier, so the AI spending screen shows what the work would cost, not what is charged.
+**Gemini's free tier:** the free daily quota of `gemini-3.8-flash` is small (it ran out after about 15 calls in testing); `AI_MODEL_MAIN=gemini-3.5-flash-lite` gets more and passed the answer check. A question that would have to wait long for the quota gets an answer saying so, with Try again. When the rate limit or daily quota is reached for files, the work waits (at least a minute, as long as Google asks) and continues by itself; the file stays "processing". Google's terms for free use say that Google may use what is sent to improve its products and that people may read it. In the EU, Switzerland and the UK, the terms have said that the paid-service data protection applies to free use too; check the current terms before uploading material you do not want shared. The app counts Gemini costs at Google's paid prices even on the free tier, so the AI spending screen shows what the work would cost, not what is charged.
 
 ### Ask
 
