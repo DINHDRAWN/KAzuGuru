@@ -109,6 +109,26 @@ export const api = {
   },
 
   /** Sends one piece of a file at its offset. The answer says how much the server has now. */
+  /** E6: the photo of a handwritten answer, in one piece. False while the attempt is not on the server yet. */
+  async uploadPhoto(attemptId: string, photo: Blob): Promise<boolean> {
+    let response: Response;
+    try {
+      response = await fetch(`/api/attempts/${attemptId}/photo`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        signal: AbortSignal.timeout(120_000),
+        headers: { 'content-type': photo.type || 'image/jpeg' },
+        body: photo,
+      });
+    } catch {
+      throw new ServerAwayError('server not reachable');
+    }
+    if (response.status === 401) throw new LoginRequiredError();
+    if (response.status === 404) return false;
+    if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
+    return true;
+  },
+
   async uploadChunk(id: string, offset: number, chunk: Blob): Promise<{ received: number; complete: boolean }> {
     let response: Response;
     try {

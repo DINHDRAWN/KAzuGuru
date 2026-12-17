@@ -10,6 +10,7 @@ import { Ai, createProvider } from './ai/ai.ts';
 import type { AiProvider } from './ai/provider.ts';
 import { afterPush } from './materials/hooks.ts';
 import { materialRoutes } from './materials/routes.ts';
+import { photoRoutes } from './exercises/routes.ts';
 import { removeAccountFiles } from './materials/storage.ts';
 import { Worker } from './materials/worker.ts';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './auth/password.ts';
@@ -273,6 +274,7 @@ export async function buildApp(
   });
 
   materialRoutes(app, config, db, { nudge: () => worker.nudge(), notify: (userId) => hub.notify(userId) });
+  photoRoutes(app, config, db, { nudge: () => worker.nudge() });
 
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'not found' }));
 

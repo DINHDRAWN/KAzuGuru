@@ -9,6 +9,9 @@ import { Courses } from './screens/Courses.tsx';
 import { EditCourse } from './screens/EditCourse.tsx';
 import { Home } from './screens/Home.tsx';
 import { Login } from './screens/Login.tsx';
+import { Create } from './screens/Create.tsx';
+import { Practice } from './screens/Practice.tsx';
+import { SetProgress } from './screens/SetProgress.tsx';
 import { SavedAnswer, SavedAnswers } from './screens/Saved.tsx';
 import { NewCourse } from './screens/NewCourse.tsx';
 import { Settings } from './screens/Settings.tsx';
@@ -42,6 +45,9 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/topics', element: <Topics /> },
       { path: '/courses/:courseId/material/new', element: <AddMaterial /> },
       { path: '/courses/:courseId/materials/:materialId/pages/:pageNumber', element: <SourcePage /> },
+      { path: '/courses/:courseId/create', element: <Create /> },
+      { path: '/courses/:courseId/sets/:setId', element: <SetProgress /> },
+      { path: '/courses/:courseId/practice', element: <Practice /> },
       { path: '/courses/:courseId/ask', element: <AskNew /> },
       { path: '/courses/:courseId/ask/:conversationId', element: <Ask /> },
       { path: '/courses/:courseId/saved', element: <SavedAnswers /> },

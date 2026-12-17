@@ -166,7 +166,142 @@ export interface Message extends SyncedRecord {
 /** A question may be this long. */
 export const QUESTION_MAX_LENGTH = 2000;
 
-export type SyncedTable = 'courses' | 'topics' | 'activity' | 'materials' | 'pages' | 'ai_budgets' | 'messages';
+/** E2: the kinds of exercise. */
+export const EXERCISE_TYPES = ['multiple_choice', 'numeric', 'open_text', 'code'] as const;
+export type ExerciseType = (typeof EXERCISE_TYPES)[number];
+
+export const DIFFICULTIES = ['easy', 'exam', 'hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+/** Where creating a set is (E9, E10). */
+export type ExerciseSetStatus = 'queued' | 'running' | 'waiting_for_budget' | 'done' | 'stopped' | 'failed';
+
+/**
+ * A request for exercises (E1) and its progress (E9). Written by the device; the server fills in
+ * the progress. "Make exercise" from an answer (A8) is a set of one, made from that answer's pages.
+ */
+export interface ExerciseSet extends SyncedRecord {
+  course_id: string;
+  /** Empty: the whole course. */
+  topic_ids: string[];
+  /** The ticked files; the AI reads only these (E1, rule 3). */
+  material_ids: string[];
+  /** Empty: any type. */
+  types: ExerciseType[];
+  difficulty: Difficulty;
+  count: number;
+  /** A8: the answer whose sources the exercise is made from. */
+  from_message_id: string | null;
+  /** Set by the device: Stop keeps the finished exercises (E9). */
+  stop_at: string | null;
+  /** Set by the device: create the missing ones (E10). */
+  retry_at: string | null;
+  status: ExerciseSetStatus;
+  /** Files read, exercises written and checked, exercises ready. */
+  files_read: boolean;
+  written: number;
+  checked: number;
+  ready: number;
+  /** Why it failed, in words for the user. */
+  error: string | null;
+}
+
+export interface MultipleChoiceSolution {
+  /** Index of the correct option. */
+  correct: number;
+  explanation: string;
+}
+
+export interface NumericSolution {
+  value: number;
+  /** The largest accepted difference from value. */
+  tolerance: number;
+  unit: string | null;
+  explanation: string;
+}
+
+export interface TextSolution {
+  /** A model answer: open text, or code. */
+  answer: string;
+  explanation: string;
+  /** Code only: the language, for example "Python". */
+  language?: string | null;
+}
+
+export interface RubricItem {
+  points: number;
+  criterion: string;
+}
+
+/** One exercise with its model solution, points scheme and source pages (E3; SPEC, Exercise format). */
+export interface Exercise extends SyncedRecord {
+  course_id: string;
+  set_id: string;
+  topic_id: string | null;
+  type: ExerciseType;
+  difficulty: Difficulty;
+  /** The first line is the exercise's short title; the rest is the task. */
+  prompt: string;
+  /** Multiple choice only. */
+  options: string[] | null;
+  solution: MultipleChoiceSolution | NumericSolution | TextSolution;
+  rubric: RubricItem[];
+  points: number;
+  source_page_ids: string[];
+  /** ready, or reported: reported as wrong, out of practice and statistics (E7). */
+  status: 'ready' | 'reported';
+}
+
+/** What the user answered. Fixed once the attempt exists. */
+export type AttemptAnswer =
+  | { choice: number }
+  | { value: number | null; working: string }
+  | { text: string }
+  | { code: string };
+
+export type GradingStatus = 'graded_on_device' | 'self_graded' | 'waiting_for_ai' | 'graded_by_ai';
+
+/** The AI's grade: points per criterion and the part of the answer that earned them (E5). */
+export interface AttemptFeedback {
+  /** A short verdict, for example "Good case, one gap". */
+  summary: string;
+  criteria: { criterion: string; points: number; max: number; quote: string; comment: string }[];
+  /** The AI could not read the photo, or is not sure; it says so instead of guessing. */
+  unreadable: boolean;
+  unsure: boolean;
+  /** Set if grading failed: the reason, in words for the user. */
+  error: string | null;
+}
+
+/** One answer to one exercise. Attempts are only added, never overwritten (sync rule 4). */
+export interface Attempt extends SyncedRecord {
+  exercise_id: string;
+  course_id: string;
+  /** From milestone 6: the mock exam sitting. */
+  exam_run_id: string | null;
+  answer: AttemptAnswer;
+  /** E6: a photo of a handwritten answer was taken; it is on the mini PC once uploaded. */
+  has_photo: boolean;
+  self_score: number | null;
+  ai_score: number | null;
+  /** E8: points set by hand. */
+  override_score: number | null;
+  feedback: AttemptFeedback | null;
+  grading_status: GradingStatus;
+  max_points: number;
+}
+
+export type SyncedTable =
+  | 'courses'
+  | 'topics'
+  | 'activity'
+  | 'materials'
+  | 'pages'
+  | 'ai_budgets'
+  | 'messages'
+  | 'exercise_sets'
+  | 'exercises'
+  | 'attempts';
 
 /**
  * One local change waiting to reach the server (sync rule 2). It names the changed fields and

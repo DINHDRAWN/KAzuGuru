@@ -10,3 +10,6 @@ test-results/
 playwright-report/
 dev-dist/
 *.tsbuildinfo
+
+# Course material for local checks (npm run check:exercises). Never commit it: it belongs to the lecturers.
+slides/

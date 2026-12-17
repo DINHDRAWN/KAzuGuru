@@ -12,11 +12,86 @@ import type { AiModelRole, AiProvider, AiRequest, AiUsage } from './provider.ts'
  * - Answers: the sentence of the given pages that shares the most longer words with the question,
  *   quoted as its source; with fewer than two shared words the pages do not answer it. A question
  *   containing "INVENT" also gets a statement with an invented quote, which the check must remove.
+ * - Exercises: made from sentences of the given pages. Every fourth multiple choice exercise has a
+ *   wrong solution, which the second call must catch. The check solves them from the pages.
+ * - Grading: full points for a criterion if the answer shares two longer words with the model
+ *   answer. An answer containing "UNREADABLE" cannot be read.
  */
 export class FakeProvider implements AiProvider {
   calls = 0;
   /** Every request, so tests can see what the AI was given. */
   readonly requests: AiRequest[] = [];
+  private choiceWritten = 0;
+  private sentenceAt = 0;
+
+  /** Writes the exercises asked for in <slots>, from sentences of the given pages. */
+  private fakeWrite(text: string) {
+    const slots = JSON.parse(/<slots>([\s\S]*?)<\/slots>/.exec(text)?.[1] ?? '[]') as string[];
+    const topics = JSON.parse(/<topics>([\s\S]*?)<\/topics>/.exec(text)?.[1] ?? '[]') as { id: string }[];
+    const sentences = pageSentences(text).filter((s) => s.sentence.split(' ').length >= 5);
+    const exercises = slots.map((slot) => {
+      const { ref, sentence } = sentences[this.sentenceAt++ % Math.max(1, sentences.length)] ?? { ref: 'P1', sentence: 'No text.' };
+      const type = slot === 'any' ? 'open_text' : slot;
+      const base = {
+        type,
+        topic_id: topics[0]?.id ?? null,
+        options: null,
+        correct_option: null,
+        value: null,
+        tolerance: null,
+        unit: null,
+        model_answer: null,
+        language: null,
+        explanation: `The material says: ${sentence}`,
+        source_pages: [ref],
+      };
+      if (type === 'multiple_choice') {
+        // Every fourth one is wrong on purpose.
+        const wrong = ++this.choiceWritten % 4 === 0;
+        return {
+          ...base,
+          title: 'Which statement is in the material?',
+          task: 'Choose the statement that the material makes.',
+          options: [sentence, 'The material says nothing like this, A.', 'The material says nothing like this, B.', 'The material says nothing like this, C.'],
+          correct_option: wrong ? 1 : 0,
+          rubric: [{ points: 1, criterion: 'Correct answer' }],
+        };
+      }
+      if (type === 'numeric') {
+        return {
+          ...base,
+          title: 'Count the words',
+          task: `How many words does this sentence have: "${sentence}"`,
+          value: sentence.split(' ').length,
+          tolerance: 0,
+          unit: 'words',
+          rubric: [{ points: 1, criterion: 'Correct number' }],
+        };
+      }
+      if (type === 'code') {
+        const words = sentence.split(' ').slice(0, 4).join(' ').replace(/"/g, '');
+        return {
+          ...base,
+          title: 'Write a function',
+          task: `Write a Python function text() that returns "${words}".`,
+          model_answer: `def text():\n    return "${words}"`,
+          language: 'Python',
+          rubric: [{ points: 2, criterion: 'Returns the right text' }],
+        };
+      }
+      return {
+        ...base,
+        title: 'Explain a passage',
+        task: `Explain in your own words: "${sentence}"`,
+        model_answer: sentence,
+        rubric: [
+          { points: 1, criterion: 'Names the main idea' },
+          { points: 1, criterion: 'Uses the terms of the material' },
+        ],
+      };
+    });
+    return { exercises };
+  }
 
   modelId(_role: AiModelRole): string {
     return 'fake';
@@ -38,6 +113,11 @@ export class FakeProvider implements AiProvider {
     this.requests.push(request);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const text = request.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
+    if (text.includes('<write_exercises>')) return { data: schema.parse(this.fakeWrite(text)), usage: this.usage(request) };
+    if (text.includes('<exercises_to_check>')) return { data: schema.parse(fakeCheck(text)), usage: this.usage(request) };
+    if (text.includes('<student_answer>')) {
+      return { data: schema.parse(fakeGrade(text, request.content.some((c) => c.type === 'image'))), usage: this.usage(request) };
+    }
     if (text.includes('<sample>')) return { data: schema.parse(fakeSearch(text)), usage: this.usage(request) };
     if (text.includes('<pages>')) return { data: schema.parse(fakeAnswer(text)), usage: this.usage(request) };
     const topics = JSON.parse(/<topics>([\s\S]*?)<\/topics>/.exec(text)?.[1] ?? '[]') as { id: string; name: string }[];
@@ -78,4 +158,58 @@ function fakeAnswer(text: string) {
     statements.push({ text: 'This statement has no real source.', sources: [{ page: best.ref, quote: 'A sentence that is on no page at all.' }] });
   }
   return { answerable: true, missing: '', statements };
+}
+
+/** The sentences of the pages in a request, with their page refs. */
+function pageSentences(text: string): { ref: string; sentence: string }[] {
+  const result: { ref: string; sentence: string }[] = [];
+  for (const [, ref, body] of text.matchAll(/<page ref="(P\d+)"[^>]*>\n([\s\S]*?)\n<\/page>/g)) {
+    for (const sentence of body!.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)) {
+      if (sentence.trim()) result.push({ ref: ref!, sentence: sentence.trim() });
+    }
+  }
+  return result;
+}
+
+/** Solves multiple choice and numeric exercises from the pages; accepts open ones. */
+function fakeCheck(text: string) {
+  const pages = pageSentences(text).map((s) => s.sentence).join(' ');
+  const results = [...text.matchAll(/<exercise id="(E\d+)">\n([\s\S]*?)\n<\/exercise>/g)].map(([, id, json]) => {
+    const exercise = JSON.parse(json!) as { type: string; prompt: string; options: string[] | null };
+    const base = { id: id!, answerable_from_pages: true, chosen_option: null, value: null, solution_correct: null, rubric_fits: null, problem: '' };
+    if (exercise.type === 'multiple_choice') {
+      const chosen = (exercise.options ?? []).findIndex((o) => pages.includes(o));
+      return { ...base, chosen_option: chosen >= 0 ? chosen : null };
+    }
+    if (exercise.type === 'numeric') {
+      const quoted = /"([^"]+)"/.exec(exercise.prompt)?.[1] ?? '';
+      return { ...base, value: quoted.split(' ').length };
+    }
+    return { ...base, solution_correct: true, rubric_fits: true };
+  });
+  return { results };
+}
+
+/** Full points per criterion if the answer shares two longer words with the model answer. */
+function fakeGrade(text: string, photo: boolean) {
+  const answer = photo ? 'Photo answer read by the fake AI.' : (/<student_answer>([\s\S]*?)<\/student_answer>/.exec(text)?.[1] ?? '');
+  const solution = /<solution>([\s\S]*?)<\/solution>/.exec(text)?.[1] ?? '';
+  const rubric = JSON.parse(/<rubric>([\s\S]*?)<\/rubric>/.exec(text)?.[1] ?? '[]') as { index: number; points: number }[];
+  const readable = !answer.includes('UNREADABLE');
+  const shared = words(answer).filter((w) => words(solution).includes(w)).length;
+  const quote = answer.trim().slice(0, 40).trim();
+  const criteria = rubric.map((r) => ({
+    index: r.index,
+    points: readable && shared >= 2 ? r.points : 0,
+    quote: readable && shared >= 2 ? quote : '',
+    comment: shared >= 2 ? 'Correct.' : 'Missing: the idea of the model answer.',
+  }));
+  const full = criteria.every((c, i) => c.points === rubric[i]!.points);
+  return {
+    readable,
+    unsure: false,
+    transcript: photo ? answer : '',
+    summary: !readable ? 'Could not read the answer' : full ? 'All points' : 'Some points missing',
+    criteria,
+  };
 }

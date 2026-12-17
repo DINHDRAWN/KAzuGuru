@@ -17,6 +17,8 @@ import {
 } from './prompts.ts';
 import { materialFolder, originalPath } from './storage.ts';
 import { answerQuestion } from '../ask/answer.ts';
+import { createSet } from '../exercises/create.ts';
+import { gradeAttempt } from '../exercises/grade.ts';
 
 export interface WorkContext {
   config: Config;
@@ -29,10 +31,12 @@ export interface WorkContext {
 export interface JobRow {
   id: string;
   user_id: string;
-  kind: 'process_material' | 'match_topic' | 'answer';
+  kind: 'process_material' | 'match_topic' | 'answer' | 'create_set' | 'grade';
   material_id: string | null;
   topic_id: string | null;
   message_id: string | null;
+  set_id: string | null;
+  attempt_id: string | null;
   attempts: number;
 }
 
@@ -69,6 +73,8 @@ const PROGRESS_EVERY_MS = 700;
 export async function runJob(ctx: WorkContext, job: JobRow): Promise<JobOutcome> {
   if (job.kind === 'process_material') return processMaterial(ctx, job);
   if (job.kind === 'answer') return answerQuestion(ctx, job);
+  if (job.kind === 'create_set') return createSet(ctx, job);
+  if (job.kind === 'grade') return gradeAttempt(ctx, job);
   return matchNewTopic(ctx, job);
 }
 
@@ -293,11 +299,28 @@ async function matchNewTopic(ctx: WorkContext, job: JobRow): Promise<JobOutcome>
 /** A job of this kind for this file or topic, queued to run now. */
 export async function queueJob(
   db: Db | Tx,
-  job: { userId: string; kind: JobRow['kind']; materialId?: string; topicId?: string; messageId?: string },
+  job: {
+    userId: string;
+    kind: JobRow['kind'];
+    materialId?: string;
+    topicId?: string;
+    messageId?: string;
+    setId?: string;
+    attemptId?: string;
+  },
 ): Promise<void> {
   await db.query(
-    `insert into jobs (id, user_id, kind, material_id, topic_id, message_id) values ($1, $2, $3, $4, $5, $6)`,
-    [randomUUID(), job.userId, job.kind, job.materialId ?? null, job.topicId ?? null, job.messageId ?? null],
+    `insert into jobs (id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      randomUUID(),
+      job.userId,
+      job.kind,
+      job.materialId ?? null,
+      job.topicId ?? null,
+      job.messageId ?? null,
+      job.setId ?? null,
+      job.attemptId ?? null,
+    ],
   );
 }
 

@@ -4,6 +4,7 @@ import { getCourse, listCourses } from './courses.ts';
 import { listTopics } from './topics.ts';
 import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
 import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
+import { getAttempt, getExercise, getPhoto, getSet, openSets, practiceExercises } from './exercises.ts';
 import type { Message } from '@kazuguru/shared';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
@@ -78,4 +79,44 @@ export function useShownSources(answer: Message | null | undefined) {
 /** The files ticked for the next question; undefined while loading, null if never chosen. */
 export function useTicked(courseId: string | undefined) {
   return useLiveQuery(async () => (courseId ? ((await getTicked(courseId)) ?? null) : null), [courseId]);
+}
+
+/** undefined while loading, null if the set does not exist (any more). */
+export function useSet(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getSet(id)) ?? null) : null), [id]);
+}
+
+export function useOpenSets(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? openSets(courseId) : []), [courseId]);
+}
+
+/** Exercises that can be practised, of a course or of one set. */
+export function usePracticeExercises(courseId: string | undefined, setId?: string | null) {
+  return useLiveQuery(async () => (courseId ? practiceExercises(courseId, setId) : []), [courseId, setId]);
+}
+
+export function useExercise(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getExercise(id)) ?? null) : null), [id]);
+}
+
+export function useAttempt(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getAttempt(id)) ?? null) : null), [id]);
+}
+
+/** E6: the photo of an answer, as kept on this device. */
+export function usePhoto(attemptId: string | undefined) {
+  return useLiveQuery(async () => (attemptId ? ((await getPhoto(attemptId)) ?? null) : null), [attemptId]);
+}
+
+/** The pages of an exercise's sources, with their files. */
+export function useSourcePages(pageIds: string[] | undefined) {
+  return useLiveQuery(async () => {
+    const result = [];
+    for (const id of pageIds ?? []) {
+      const page = await db.pages.get(id);
+      if (!page || page.deleted_at) continue;
+      result.push({ page, material: await db.materials.get(page.material_id) });
+    }
+    return result;
+  }, [pageIds?.join(',')]);
 }

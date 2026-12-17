@@ -217,24 +217,22 @@ test('the Undo bar disappears after 10 seconds and the topic stays deleted', asy
   await expect(topicItems(page)).toHaveText(['Topic 1']);
 });
 
-test('buttons of later milestones explain that they are not available yet', async ({ page }) => {
+test('buttons explain why they cannot be used yet', async ({ page }) => {
   await addCourse(page, 'Ethics');
   await page.getByRole('button', { name: 'Add material' }).click();
   await expect(page.getByRole('heading', { name: 'Add material', level: 1 })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ethics notes') });
   await page.getByRole('button', { name: 'Add to course' }).click();
-  // With material, the course shows practice, create and download, which come later. Ask works.
-  const checks: [string, RegExp][] = [
-    ['Practise', /Practice is not available yet/],
-    ['Create', /Creating exercises and mock exams is not available yet/],
-    ['Download', /Downloading a course for offline use is not available yet/],
-  ];
-  for (const [button, text] of checks) {
-    await page.getByRole('button', { name: button, exact: true }).click();
-    await expect(page.getByRole('button', { name: button, exact: true })).toHaveAccessibleDescription(text);
-  }
+  // Without exercises, Practise says how to get some; mock exams come later.
+  await page.getByRole('button', { name: 'Practise', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Practise', exact: true })).toHaveAccessibleDescription(/No exercises yet/);
+  await page.getByRole('button', { name: 'Mock exams' }).click();
+  await page.getByRole('button', { name: 'Create mock exam' }).click();
+  await expect(page.getByRole('button', { name: 'Create mock exam' })).toHaveAccessibleDescription(/Mock exams are not available yet/);
   await expect(page.getByRole('link', { name: 'Ask', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible();
 });
+
 
 test.describe('dark theme', () => {
   test.use({ colorScheme: 'light' });

@@ -11,6 +11,13 @@ import { api } from './api.ts';
  */
 export async function uploadPending(): Promise<boolean> {
   let progress = false;
+  // E6: photos of handwritten answers, once their attempt has reached the server.
+  for (const photo of await db.photos.filter((p) => !p.sent).toArray()) {
+    if (await api.uploadPhoto(photo.id, photo.photo)) {
+      await db.photos.update(photo.id, { sent: true });
+      progress = true;
+    }
+  }
   for (const upload of await db.uploads.toArray()) {
     const material = await db.materials.get(upload.id);
     if (!material || material.deleted_at || material.status !== 'uploading') {

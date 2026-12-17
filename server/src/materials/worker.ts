@@ -4,6 +4,8 @@ import { serverUpdate } from '../sync/server-write.ts';
 import { ExtractError } from './extract.ts';
 import { runJob, type JobRow, type WorkContext } from './process.ts';
 import { answerFailed } from '../ask/answer.ts';
+import { SetError, setFailed } from '../exercises/create.ts';
+import { gradeFailed } from '../exercises/grade.ts';
 
 type Log = { warn: (o: object, msg: string) => void; info: (o: object, msg: string) => void };
 
@@ -13,13 +15,23 @@ function permanent(error: unknown): boolean {
     error instanceof ExtractError ||
     error instanceof AiNotSetUpError ||
     error instanceof AiAccountError ||
-    error instanceof AiRefusedError
+    error instanceof AiRefusedError ||
+    error instanceof SetError
   );
 }
 
 /** The reason of a failure, in words for the user (C3). */
-export function userMessage(error: unknown, about: 'file' | 'question' = 'file'): string {
+export function userMessage(error: unknown, about: 'file' | 'question' | 'set' | 'grade' = 'file'): string {
+  if (error instanceof SetError) return error.message;
   if (about === 'question' && error instanceof AiRefusedError) return 'The AI declined to answer this question.';
+  if (about === 'set' && error instanceof AiRefusedError) return 'The AI declined to write exercises from this material.';
+  if (about === 'grade' && error instanceof AiRefusedError) return 'The AI declined to grade this answer.';
+  if (about === 'set' && !(error instanceof AiNotSetUpError || error instanceof AiAccountError || error instanceof AiAnswerError)) {
+    return 'The AI did not answer.';
+  }
+  if (about === 'grade' && !(error instanceof AiNotSetUpError || error instanceof AiAccountError)) {
+    return 'The AI could not grade this answer. Try again later, or give yourself points.';
+  }
   if (error instanceof ExtractError) return 'The file could not be read. Check that it opens on your computer, then add it again.';
   if (error instanceof AiNotSetUpError || error instanceof AiAccountError) return error.message;
   if (error instanceof AiRefusedError) return 'The AI declined to read this file.';
@@ -97,7 +109,7 @@ export class Worker {
         `update jobs set status = 'running', updated_at = now()
           where id = (select id from jobs where status = 'queued' and run_after <= now() and deleted_at is null
                       order by created_at limit 1 for update skip locked)
-          returning id, user_id, kind, material_id, topic_id, message_id, attempts`,
+          returning id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, attempts`,
       );
       const job = claimed.rows[0];
       if (!job) return;
@@ -121,10 +133,11 @@ export class Worker {
 
   private async failed(job: JobRow, error: unknown): Promise<void> {
     const db = this.ctx.db;
-    if (error instanceof BudgetExceededError && job.message_id) {
-      // A question does not wait for next month: it says why it got no answer.
-      await db.query(`update jobs set status = 'failed', error = $2, updated_at = now() where id = $1`, [job.id, error.message]);
-      await answerFailed(this.ctx, job, LIMIT_REACHED);
+    // Someone waits for a question's answer or a grade; files and sets work in the background.
+    const interactive = job.message_id !== null || job.attempt_id !== null;
+    if (error instanceof BudgetExceededError && interactive) {
+      // An answer or a grade does not wait for next month: it says why.
+      await this.giveUp(job, error, LIMIT_REACHED);
       return;
     }
     if (error instanceof BudgetExceededError) {
@@ -134,43 +147,49 @@ export class Worker {
         [job.id, BUDGET_RECHECK_MS / 1000],
       );
       if (job.material_id) await this.setMaterial(job, { status: 'waiting_for_budget' });
+      if (job.set_id) await setFailed(this.ctx, job, 'waiting_for_budget', null);
       return;
     }
-    if (error instanceof AiBusyError && job.message_id && (error.retryAfterMs > QUESTION_WAIT_MS || job.attempts + 1 >= MAX_ATTEMPTS)) {
-      // Nobody waits an hour for an answer: the question says why, and can be tried again later.
-      await db.query(`update jobs set status = 'failed', error = $2, updated_at = now() where id = $1`, [job.id, error.message]);
-      await answerFailed(this.ctx, job, PROVIDER_BUSY);
+    if (error instanceof AiBusyError && interactive && (error.retryAfterMs > QUESTION_WAIT_MS || job.attempts + 1 >= MAX_ATTEMPTS)) {
+      // Nobody waits an hour for an answer: it says why, and can be tried again later.
+      await this.giveUp(job, error, PROVIDER_BUSY);
       return;
     }
     if (error instanceof AiBusyError) {
       // A rate limit (a free tier's quota, for example) is not a failure: wait, then continue.
-      const minimum = job.message_id ? QUESTION_MIN_WAIT_MS : BUSY_MIN_MS;
+      const minimum = interactive ? QUESTION_MIN_WAIT_MS : BUSY_MIN_MS;
       const waitMs = Math.min(BUSY_MAX_MS, Math.max(minimum, error.retryAfterMs));
       this.log.info({ job: job.id, kind: job.kind, waitSeconds: Math.round(waitMs / 1000) }, 'AI provider busy, job waits');
-      // Files wait as long as it takes; a question only a few times (see above).
+      // Background work waits as long as it takes; an answer or a grade only a few times (above).
       await db.query(
         `update jobs set status = 'queued', attempts = attempts + $3, run_after = now() + make_interval(secs => $2), updated_at = now() where id = $1`,
-        [job.id, waitMs / 1000, job.message_id ? 1 : 0],
+        [job.id, waitMs / 1000, interactive ? 1 : 0],
       );
       return;
     }
     const attempts = job.attempts + 1;
-    const giveUp = permanent(error) || attempts >= MAX_ATTEMPTS;
     this.log.warn({ job: job.id, kind: job.kind, error: (error as Error).name, attempts }, 'job failed');
-    if (giveUp) {
-      await db.query(`update jobs set status = 'failed', attempts = $2, error = $3, updated_at = now() where id = $1`, [
-        job.id,
-        attempts,
-        (error as Error).message.slice(0, 500),
-      ]);
-      if (job.material_id) await this.setMaterial(job, { status: 'failed', error: userMessage(error) });
-      if (job.message_id) await answerFailed(this.ctx, job, userMessage(error, 'question'));
+    if (permanent(error) || attempts >= MAX_ATTEMPTS) {
+      await this.giveUp({ ...job, attempts: attempts - 1 }, error, null);
     } else {
       await db.query(
         `update jobs set status = 'queued', attempts = $2, run_after = now() + make_interval(secs => $3), updated_at = now() where id = $1`,
         [job.id, attempts, 30 * attempts],
       );
     }
+  }
+
+  /** The job ends; what it worked on shows why (reason: a fixed text, or one for the error). */
+  private async giveUp(job: JobRow, error: unknown, reason: string | null): Promise<void> {
+    await this.ctx.db.query(`update jobs set status = 'failed', attempts = $2, error = $3, updated_at = now() where id = $1`, [
+      job.id,
+      job.attempts + 1,
+      (error as Error).message.slice(0, 500),
+    ]);
+    if (job.material_id) await this.setMaterial(job, { status: 'failed', error: reason ?? userMessage(error) });
+    if (job.message_id) await answerFailed(this.ctx, job, reason ?? userMessage(error, 'question'));
+    if (job.set_id) await setFailed(this.ctx, job, 'failed', reason ?? userMessage(error, 'set'));
+    if (job.attempt_id) await gradeFailed(this.ctx, job, reason ?? userMessage(error, 'grade'));
   }
 
   private async setMaterial(job: JobRow, fields: Record<string, unknown>) {

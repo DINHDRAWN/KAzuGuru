@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { Material, Message } from '@kazuguru/shared';
 import { useShownSources } from '../db/hooks.ts';
 import { setSaved } from '../db/messages.ts';
+import { createSet } from '../db/exercises.ts';
+import { useServerState } from '../sync/hooks.ts';
 import { CheckIcon, ChevronIcon, FlagIcon, PlusIcon } from './Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from './Later.tsx';
 
@@ -42,6 +44,23 @@ export function AnswerBlock(props: {
   const sources = useShownSources(answer);
   const [selected, setSelected] = useState<number | null>(null);
   const [note, showNote] = useLaterNote();
+  const server = useServerState();
+  const navigate = useNavigate();
+
+  /** A8: one exercise, made from this answer's sources. */
+  async function makeExercise() {
+    if (server?.status === 'away') return showNote(LATER.createNeedsServer);
+    const id = await createSet({
+      courseId: answer.course_id,
+      topicIds: [],
+      materialIds: answer.material_ids,
+      types: [],
+      difficulty: 'exam',
+      count: 1,
+      fromMessageId: answer.id,
+    });
+    navigate(`/courses/${answer.course_id}/sets/${id}`);
+  }
 
   if (answer.outcome === 'failed') {
     return (
@@ -105,7 +124,7 @@ export function AnswerBlock(props: {
         </ol>
       </section>
       <div className="answer-actions">
-        <button type="button" className="btn btn-secondary" aria-describedby={`note-${answer.id}`} onClick={() => showNote(LATER.makeExercise)}>
+        <button type="button" className="btn btn-secondary" aria-describedby={`note-${answer.id}`} onClick={() => void makeExercise()}>
           <PlusIcon />
           Make exercise
         </button>

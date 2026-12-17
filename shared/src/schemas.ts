@@ -3,8 +3,16 @@
  * types, so this file (and zod) stays out of the app.
  */
 import { z } from 'zod';
-import { DEVICE_EVENTS, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
-import { COURSE_LANGUAGES, DEVICE_KINDS, MATERIAL_KINDS, QUESTION_MAX_LENGTH, type SyncedTable } from './types.ts';
+import { ANSWER_MAX_LENGTH, DEVICE_EVENTS, MAX_SET_SIZE, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
+import {
+  COURSE_LANGUAGES,
+  DEVICE_KINDS,
+  DIFFICULTIES,
+  EXERCISE_TYPES,
+  MATERIAL_KINDS,
+  QUESTION_MAX_LENGTH,
+  type SyncedTable,
+} from './types.ts';
 import { isDateOnly, MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH } from './validation.ts';
 
 const iso = z.iso.datetime({ offset: true });
@@ -78,11 +86,49 @@ export const WRITABLE_FIELDS = {
     })
     .partial()
     .strict(),
+  exercise_sets: z
+    .object({
+      created_at: iso,
+      course_id: z.uuid(),
+      topic_ids: z.array(z.uuid()).max(200),
+      material_ids: z.array(z.uuid()).min(1).max(200),
+      types: z.array(z.enum(EXERCISE_TYPES)).max(EXERCISE_TYPES.length),
+      difficulty: z.enum(DIFFICULTIES),
+      count: z.number().int().min(1).max(MAX_SET_SIZE),
+      from_message_id: z.uuid().nullable(),
+      stop_at: iso.nullable(),
+      retry_at: iso.nullable(),
+      deleted_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
+  // A device only reports an exercise as wrong (E7).
+  exercises: z.object({ status: z.literal('reported') }).partial().strict(),
+  attempts: z
+    .object({
+      created_at: iso,
+      exercise_id: z.uuid(),
+      course_id: z.uuid(),
+      exam_run_id: z.uuid().nullable(),
+      answer: z.union([
+        z.object({ choice: z.number().int().min(0).max(20) }).strict(),
+        z.object({ value: z.number().finite().nullable(), working: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+        z.object({ text: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+        z.object({ code: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+      ]),
+      has_photo: z.boolean(),
+      self_score: z.number().min(0).max(1000).nullable(),
+      override_score: z.number().min(0).max(1000).nullable(),
+      grading_status: z.enum(['graded_on_device', 'self_graded', 'waiting_for_ai']),
+      max_points: z.number().min(0).max(1000),
+    })
+    .partial()
+    .strict(),
 } satisfies Record<SyncedTable, z.ZodType>;
 
 export const outboxEntrySchema = z.object({
   change_id: z.uuid(),
-  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages']),
+  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages', 'exercise_sets', 'exercises', 'attempts']),
   record_id: z.uuid(),
   op: z.enum(['create', 'update']),
   fields: z.record(z.string(), z.unknown()),

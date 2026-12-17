@@ -35,7 +35,7 @@ async function serverState(): Promise<ServerState> {
 
 /** Puts fetched records into the local database; for each field the newer value wins (rule 5). */
 export async function applyPulled(records: PulledRecord[]): Promise<void> {
-  await db.transaction('rw', [db.courses, db.topics, db.activity, db.materials, db.pages, db.ai_budgets, db.messages], async () => {
+  await db.transaction('rw', [db.courses, db.topics, db.activity, db.materials, db.pages, db.ai_budgets, db.messages, db.exercise_sets, db.exercises, db.attempts], async () => {
     for (const { table, record } of records) {
       const incoming = record as unknown as SyncedRecord;
       const store = db.table<SyncedRecord, string>(table);
@@ -146,7 +146,7 @@ export class SyncEngine {
       let sent = false;
       do {
         this.uploadAgain = false;
-        if ((await db.uploads.count()) === 0) break;
+        if ((await db.uploads.count()) === 0 && (await db.photos.filter((p) => !p.sent).count()) === 0) break;
         if (await uploadPending()) sent = true;
       } while (this.uploadAgain);
       return sent;

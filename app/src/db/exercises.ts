@@ -1,0 +1,213 @@
+import {
+  countingScore,
+  gradeOnDevice,
+  newId,
+  ValidationError,
+  type Attempt,
+  type AttemptAnswer,
+  type Difficulty,
+  type Exercise,
+  type ExerciseSet,
+  type ExerciseType,
+  type SyncedTable,
+} from '@kazuguru/shared';
+import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
+
+/**
+ * Exercises (E1–E10). Like everything else, screens write requests and answers into the local
+ * database; the server creates the exercises and grades open answers, and the results arrive
+ * with the next sync (rule 1). Multiple choice and numbers are graded here, also offline (E4).
+ */
+
+export interface NewSet {
+  courseId: string;
+  topicIds: string[];
+  materialIds: string[];
+  types: ExerciseType[];
+  difficulty: Difficulty;
+  count: number;
+  fromMessageId?: string | null;
+}
+
+export async function createSet(input: NewSet): Promise<string> {
+  if (input.materialIds.length === 0) throw new ValidationError('Tick at least one file. The AI reads only what you tick.');
+  if (input.types.length === 0 && !input.fromMessageId) throw new ValidationError('Choose at least one question type.');
+  const id = newId();
+  await db.transaction('rw', db.exercise_sets, db.outbox, async () => {
+    const { now, stamp } = changeTime();
+    const fields = {
+      created_at: now,
+      course_id: input.courseId,
+      topic_ids: input.topicIds,
+      material_ids: input.materialIds,
+      types: input.types,
+      difficulty: input.difficulty,
+      count: input.count,
+      from_message_id: input.fromMessageId ?? null,
+    };
+    await db.exercise_sets.add({
+      id,
+      user_id: null,
+      ...fields,
+      stop_at: null,
+      retry_at: null,
+      status: 'queued',
+      files_read: false,
+      written: 0,
+      checked: 0,
+      ready: 0,
+      error: null,
+      updated_at: now,
+      deleted_at: null,
+      field_times: stamps(Object.keys(fields), stamp),
+    });
+    await recordChange('exercise_sets', id, 'create', fields, now);
+  });
+  return id;
+}
+
+/** Changes fields this device may change, with their change times, and sends them. */
+async function change<T extends { field_times: Record<string, string> }>(
+  table: Extract<SyncedTable, 'exercise_sets' | 'exercises' | 'attempts'>,
+  id: string,
+  fields: Record<string, unknown>,
+  shown: Record<string, unknown> = {},
+): Promise<void> {
+  const store = db.table<T, string>(table);
+  await db.transaction('rw', store, db.outbox, async () => {
+    const record = await store.get(id);
+    if (!record) return;
+    const { now, stamp } = changeTime();
+    const stamped = Object.keys(fields).filter((f) => (STAMPED_FIELDS[table] as readonly string[]).includes(f));
+    await store.update(id, {
+      ...fields,
+      ...shown,
+      updated_at: now,
+      field_times: { ...record.field_times, ...stamps(stamped, stamp) },
+    } as never);
+    await recordChange(table, id, 'update', fields, now);
+  });
+}
+
+/** E9: Stop keeps the exercises that are finished. */
+export function stopSet(id: string): Promise<void> {
+  return change<ExerciseSet>('exercise_sets', id, { stop_at: changeTime().now }, { status: 'stopped' });
+}
+
+/** E10: create only the missing exercises. */
+export function retrySet(id: string): Promise<void> {
+  return change<ExerciseSet>('exercise_sets', id, { retry_at: changeTime().now }, { status: 'queued', error: null });
+}
+
+/** E7: reported as wrong, out of practice and statistics. */
+export function reportExercise(id: string): Promise<void> {
+  return change<Exercise>('exercises', id, { status: 'reported' });
+}
+
+export async function getSet(id: string): Promise<ExerciseSet | undefined> {
+  const set = await db.exercise_sets.get(id);
+  return set && set.deleted_at === null ? set : undefined;
+}
+
+/** Sets that are not finished, or failed or stopped with exercises missing; newest first. */
+export async function openSets(courseId: string): Promise<ExerciseSet[]> {
+  const sets = await db.exercise_sets
+    .where('course_id')
+    .equals(courseId)
+    .filter((s) => s.deleted_at === null && s.from_message_id === null && (s.status !== 'done' || s.ready < s.count))
+    .toArray();
+  return sets.sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+/** Exercises that can be practised: not reported as wrong (E7). */
+export async function practiceExercises(courseId: string, setId?: string | null): Promise<Exercise[]> {
+  const exercises = setId
+    ? await db.exercises.where('set_id').equals(setId).toArray()
+    : await db.exercises.where('course_id').equals(courseId).toArray();
+  return exercises.filter((e) => e.deleted_at === null && e.status === 'ready');
+}
+
+/**
+ * The order of a practice session: exercises never tried first, then those with the lowest last
+ * score. (Due dates come with repetition, milestone 7.)
+ */
+export async function practiceOrder(courseId: string, setId?: string | null): Promise<string[]> {
+  const exercises = await practiceExercises(courseId, setId);
+  const attempts = await db.attempts.where('course_id').equals(courseId).toArray();
+  const last = new Map<string, Attempt>();
+  for (const a of attempts.sort((x, y) => x.created_at.localeCompare(y.created_at))) last.set(a.exercise_id, a);
+  const share = (e: Exercise) => {
+    const a = last.get(e.id);
+    if (!a) return -1;
+    const score = countingScore(a);
+    return score === null ? 0.5 : score / Math.max(1, a.max_points);
+  };
+  return exercises
+    .sort((a, b) => share(a) - share(b) || a.created_at.localeCompare(b.created_at))
+    .map((e) => e.id);
+}
+
+/**
+ * An answer to an exercise. Multiple choice and numbers are graded here at once (E4); open text,
+ * code and photos wait for the AI (E5, E6), and can be graded by hand meanwhile.
+ */
+export async function answerExercise(exercise: Exercise, answer: AttemptAnswer, photo?: Blob | null): Promise<string> {
+  const id = newId();
+  const onDevice = gradeOnDevice(exercise, answer);
+  await db.transaction('rw', db.attempts, db.photos, db.outbox, async () => {
+    const { now, stamp } = changeTime();
+    const fields = {
+      created_at: now,
+      exercise_id: exercise.id,
+      course_id: exercise.course_id,
+      exam_run_id: null,
+      answer,
+      has_photo: Boolean(photo),
+      grading_status: onDevice === null ? ('waiting_for_ai' as const) : ('graded_on_device' as const),
+      max_points: exercise.points,
+      ...(onDevice === null ? {} : { self_score: onDevice }),
+    };
+    await db.attempts.add({
+      id,
+      user_id: null,
+      self_score: null,
+      ai_score: null,
+      override_score: null,
+      feedback: null,
+      ...fields,
+      updated_at: now,
+      deleted_at: null,
+      field_times: stamps(Object.keys(fields), stamp),
+    });
+    if (photo) await db.photos.add({ id, photo, sent: false });
+    await recordChange('attempts', id, 'create', fields, now);
+  });
+  return id;
+}
+
+/** Points given by the user while the AI grade is not there (SPEC, Offline use). */
+export async function selfGrade(attemptId: string, points: number): Promise<void> {
+  const attempt = await db.attempts.get(attemptId);
+  if (!attempt) return;
+  const fields: Record<string, unknown> = { self_score: points };
+  // A grade the AI has given stays the one that counts.
+  if (attempt.grading_status === 'waiting_for_ai') fields.grading_status = 'self_graded';
+  await change<Attempt>('attempts', attemptId, fields);
+}
+
+/** E8: points set by hand, which count over every other grade. */
+export function overrideScore(attemptId: string, points: number | null): Promise<void> {
+  return change<Attempt>('attempts', attemptId, { override_score: points });
+}
+
+export async function getExercise(id: string): Promise<Exercise | undefined> {
+  return db.exercises.get(id);
+}
+
+export async function getAttempt(id: string): Promise<Attempt | undefined> {
+  return db.attempts.get(id);
+}
+
+export async function getPhoto(attemptId: string): Promise<Blob | undefined> {
+  return (await db.photos.get(attemptId))?.photo;
+}

@@ -80,12 +80,22 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   ai_budgets: ['server only'],
   // A device writes questions; answers come from the server.
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id'],
+  exercise_sets: ['created_at', 'course_id', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id'],
+  // Exercises are written by the server only.
+  exercises: ['server only'],
+  attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'grading_status', 'max_points'],
 };
 
 /** Fields a device may still change in a record after creating it; other fields stay as created. */
 export const CHANGEABLE_LATER: Partial<Record<SyncedTable, string[]>> = {
   // A question and its answer stay as they were asked and checked; only saving and deleting change.
   messages: ['saved', 'deleted_at'],
+  // E9, E10: stop creating, or create the missing ones.
+  exercise_sets: ['stop_at', 'retry_at', 'deleted_at'],
+  // E7: report as wrong.
+  exercises: ['status'],
+  // An answer stays as given (SPEC, Data model); only its score can be added or changed (E8).
+  attempts: ['self_score', 'override_score', 'grading_status'],
 };
 
 /** C2: files that can be added, and their size limit. */
@@ -98,6 +108,12 @@ export const UPLOAD_TYPES: Record<string, string[]> = {
   'text/markdown': ['.md', '.markdown'],
 };
 export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+/** E1: at most this many exercises in one set; 50 is the course download's default. */
+export const MAX_SET_SIZE = 50;
+/** An answer, text or code, may be this long. */
+export const ANSWER_MAX_LENGTH = 20_000;
+/** E6: a photo of a handwritten answer may be this large. */
+export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 /** Uploads go in pieces of this size, so an interrupted upload continues where it stopped. */
 export const UPLOAD_CHUNK_BYTES = 1024 * 1024;
 

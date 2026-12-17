@@ -14,7 +14,8 @@ A private study app that answers questions from your own course files and create
 | 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
 | 3. Material | Built and tested: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
 | 4. Ask | Built and tested: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI passed on 17 December 2026: 25 of 25 with Gemini (`gemini-3.5-flash-lite` for answers) |
-| 5–7 | Not started. Their buttons are visible and say that they are not available yet. |
+| 5. Exercises | Built and tested with the fake AI: creating sets (written by the AI, rejected if incomplete, checked by a second call), Stop and "create the missing", practice of all four types, grading on the device and by the AI, photos of handwritten answers, changing points, reporting as wrong, Make exercise from an answer, Download for offline. **Still open:** the 30-exercise quality check with your slides (`npm run check:exercises`, below) |
+| 6–7 | Not started. Their buttons are visible and say that they are not available yet. |
 
 ## Needs
 
@@ -68,6 +69,12 @@ Two providers work, set with `AI_PROVIDER` in `.env`:
 
 To check answers with the real AI (milestone 4 "Done when"): put `AI_PROVIDER` and `AI_API_KEY` into `.env`, start Docker, and run `npm run check:ask`. It starts the test stack with that provider, asks 20 questions that an invented 24-page statistics script answers and 5 that it does not (`e2e/ask-course.ts`), prints each result, and switches the test stack back to the fake AI. Only the invented script is sent to the provider. It takes a few minutes; with Claude Opus 5.5 it costs about €1–2, on Gemini's free tier nothing.
 
+### Exercises
+
+**Create** on a course makes a set of exercises from the ticked files: the main model writes them in a fixed form, the server rejects incomplete ones and those with unknown source pages, and a second call solves every multiple choice and numeric exercise without seeing the solution (and checks the model solution and points scheme of open ones); disagreement removes the exercise. The set is made on the server, so the app can be closed meanwhile. **Practise** works offline: multiple choice and numbers are graded on the device; open text, code and photos of handwritten answers are graded by the AI when the server is reachable, and can be graded by hand meanwhile. **Download** saves the original page images on the device.
+
+**Quality check** (milestone 5 "Done when", SPEC, Quality check): put the PDFs of two courses into `slides/ethics` and `slides/intro2llm` (never committed: `slides/` is ignored), start Docker, and run `npm run check:exercises`. It starts the test stack with the AI from `.env`, creates 15 exercises from each course, and writes a review page into `data/quality-check/`. Open it in the browser and tick, for every exercise, whether it is correct, answerable from the slides and linked to the right page; it passes at 27 of 30. Reading all pages takes a while on the first run. Afterwards the test stack goes back to the fake AI and its copy of the slides is removed.
+
 A model the app has no price for is never called (`server/src/ai/prices.ts` lists the known ones). A wrong key, or an account without credit, makes the file fail with "The AI provider refused the API key or the account".
 
 The key stays on the server; the app never sees it. Every AI call first reserves the most it can cost and is not made if that would pass the monthly limit (default €10, changed under Settings › AI spending). Costs are counted with 1 US dollar = 1 euro unless `AI_USD_TO_EUR` says otherwise, so they are a little overstated. Before a job estimated above €0.50, or above what is left of the limit, the file waits with its estimate and a Start button.
@@ -84,6 +91,7 @@ The key stays on the server; the app never sees it. Every AI call first reserves
 | Browser tests (Playwright, Docker test stack) | `npm run test:e2e`; the report is in `playwright-report/` |
 | Everything | `npm run test:all` |
 | Answers with the real AI | `npm run check:ask` (needs a key in `.env`, see "Ask") |
+| Exercise quality check | `npm run check:exercises` (needs a key and `slides/`, see "Exercises") |
 
 The server and browser tests start their own Docker stack, `kazuguru-test` (`compose.test.yaml`, settings in `e2e/test.env`), on ports 3100 and 5433. It has its own database volume and backup folder (`data/test-backups`), so tests never touch your data. Remove it with `docker compose -p kazuguru-test down -v`.
 
@@ -103,6 +111,10 @@ The development server does not register the offline service worker. To try offl
   - With a small limit, the file first waits with its estimate. After Start, the work stops at the limit, studying offline still works, and a higher limit lets it finish.
 - `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions, waiting when the provider is busy, failing at once for a refused key.
 - **Milestone 4, "Done when":** `e2e/m4-done-when.spec.ts`, with the fake AI, through the app's screens: the 25 questions of `e2e/ask-course.ts`. Each of the 20 answerable ones shows a source on the right page whose quote is word for word on that page; the 5 others show "Your files do not answer this". A source opens its page with the passage highlighted. With the real AI: `npm run check:ask`.
+- **Milestone 5, "Done when" (offline half):** `e2e/m5-done-when.spec.ts`. A set of six is created, then the browser goes offline: multiple choice and numbers are graded on the device, an open answer is graded by hand, the app is closed and opened again in the middle, and once online the attempts reach the server and the AI grade follows.
+- `e2e/m5-exercises.spec.ts`: changing points, reporting as wrong, AI grading per criterion and from a photo, the code editor's key row, Make exercise from an answer, Download for offline.
+- `server/src/exercises.test.ts`: every type with solution, points scheme and source pages; wrong exercises removed by the check; only ticked files read; Make exercise; Stop; a failure with "create the missing"; the monthly limit; grading per criterion with quotes; photos; what a device may change; nothing private in the log.
+- `shared/src/grading.test.ts`: grading on the device, numbers as people type them, the score that counts.
 - `e2e/m4-ask.spec.ts`: only the ticked files are searched, "Search all files", changing the files in a conversation, saving an answer offline and reading it with its source, "Ask about this page".
 - `server/src/ask.test.ts`: numbered sources with checked quotes, an invented quote removed, only ticked files given to the AI, "not answered" with what is missing, follow-up questions, search in large files, a device cannot write or change an answer, the limit and a missing key, nothing private in the log.
 - `shared/src/quotes.test.ts`: when a quote counts as found on its page.

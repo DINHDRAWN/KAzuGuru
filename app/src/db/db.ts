@@ -6,6 +6,9 @@ import {
   type ActivityEntry,
   type AiBudget,
   type FieldTimes,
+  type Attempt,
+  type Exercise,
+  type ExerciseSet,
   type Material,
   type Message,
   type OutboxEntry,
@@ -29,6 +32,14 @@ export interface UploadRow {
   sent: number;
 }
 
+/** E6: the photo of a handwritten answer, kept on this device. Sent once the attempt is on the server. */
+export interface PhotoRow {
+  /** The id of the attempt. */
+  id: string;
+  photo: Blob;
+  sent: boolean;
+}
+
 /**
  * The fields of each table that this device changes and that carry a change time (SPEC, Data
  * model: field_times). Fields set only by the server get their times from the server.
@@ -41,6 +52,9 @@ export const STAMPED_FIELDS = {
   pages: [],
   ai_budgets: ['limit_eur'],
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'saved', 'deleted_at'],
+  exercise_sets: ['created_at', 'course_id', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at', 'retry_at', 'deleted_at'],
+  exercises: ['status'],
+  attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'self_score', 'override_score', 'grading_status', 'max_points'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
@@ -58,6 +72,10 @@ export class KazuguruDb extends Dexie {
   ai_budgets!: EntityTable<AiBudget, 'id'>;
   uploads!: EntityTable<UploadRow, 'id'>;
   messages!: EntityTable<Message, 'id'>;
+  exercise_sets!: EntityTable<ExerciseSet, 'id'>;
+  exercises!: EntityTable<Exercise, 'id'>;
+  attempts!: EntityTable<Attempt, 'id'>;
+  photos!: EntityTable<PhotoRow, 'id'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -95,6 +113,13 @@ export class KazuguruDb extends Dexie {
     // Milestone 4: questions and answers in Ask.
     this.version(4).stores({
       messages: 'id, course_id, [conversation_id+created_at], reply_to',
+    });
+    // Milestone 5: sets of exercises, exercises, attempts, and photos of handwritten answers.
+    this.version(5).stores({
+      exercise_sets: 'id, course_id',
+      exercises: 'id, course_id, set_id',
+      attempts: 'id, exercise_id, course_id',
+      photos: 'id',
     });
   }
 }

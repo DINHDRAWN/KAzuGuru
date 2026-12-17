@@ -1,6 +1,6 @@
 # KAzuGuru specification
 
-Version of 16 December 2026, with the data model changes agreed for milestones 2 and 4 and Gemini as a second AI provider. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
+Version of 16 December 2026, with the data model changes agreed for milestones 2, 4 and 5 and Gemini as a second AI provider. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
 
 ## Summary
 
@@ -224,7 +224,7 @@ The app is one web codebase with a small server. The screens never wait for the 
 
 ## Data model
 
-Fifteen tables hold everything. All except accounts, devices, jobs and ai_usage also exist on the device. The device keeps a read-only copy of the activity log, so the Activity screen reads the local database like every other screen; its own entries wait there until they are sent. Each table has an id created where the record is created, a user_id, created_at, updated_at and deleted_at. Every table that is synced also has field_times, the time of the last change of each field, so the newest change can win field by field.
+Sixteen tables hold everything. All except accounts, devices, jobs and ai_usage also exist on the device. The device keeps a read-only copy of the activity log, so the Activity screen reads the local database like every other screen; its own entries wait there until they are sent. Each table has an id created where the record is created, a user_id, created_at, updated_at and deleted_at. Every table that is synced also has field_times, the time of the last change of each field, so the newest change can win field by field.
 
 | Table | Holds | Important fields |
 |---|---|---|
@@ -233,10 +233,11 @@ Fifteen tables hold everything. All except accounts, devices, jobs and ai_usage 
 | pages | One page of a file | material_id, page_number, text, image_path |
 | topics | One topic in a course | course_id, name, position |
 | page_topics | Which page covers which topic | page_id, topic_id |
-| exercises | One exercise with its solution | course_id, topic_id, type, prompt, options, solution, rubric, points, source_page_ids, status |
+| exercise_sets | A request for exercises and its progress | course_id, topic_ids, material_ids, types, difficulty, count, from_message_id, status, written, checked, ready, error |
+| exercises | One exercise with its solution | course_id, set_id, topic_id, type, difficulty, prompt, options, solution, rubric, points, source_page_ids, status |
 | exams | One mock exam | course_id, title, duration_minutes, exercise_ids |
 | exam_runs | One sitting of a mock exam | exam_id, started_at, draft_answers, handed_in_at |
-| attempts | One answer to one exercise | exercise_id, exam_run_id, answer, photo_path, self_score, ai_score, override_score, feedback, grading_status |
+| attempts | One answer to one exercise | exercise_id, exam_run_id, answer, photo_path, self_score, ai_score, override_score, feedback (points per criterion), grading_status |
 | messages | Questions and answers in Ask | course_id, conversation_id, role, text, material_ids, page_id, reply_to, outcome, sources (number, page_id, quote), saved |
 | accounts | The single account | login, password_hash, password_set_at |
 | devices | One phone or laptop | name, kind, session_hash, last_seen_at |

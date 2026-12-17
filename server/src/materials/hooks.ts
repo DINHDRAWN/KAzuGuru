@@ -2,7 +2,7 @@ import type { Ai } from '../ai/ai.ts';
 import type { Config } from '../config.ts';
 import { lockChanges, transaction, type Db } from '../db/db.ts';
 import type { AppliedChange, Session } from '../sync/sync.ts';
-import { serverStamps } from '../sync/server-write.ts';
+import { serverStamps, serverUpdate } from '../sync/server-write.ts';
 import { queueJob } from './process.ts';
 import { removeMaterialFiles } from './storage.ts';
 
@@ -25,6 +25,12 @@ export async function afterPush(ctx: HookContext, session: Session, applied: App
     if (change.table === 'messages' && change.op === 'create' && change.values.role === 'user') {
       // A question: the server answers it, and the answer syncs back (A1).
       await queueJob(ctx.db, { userId: session.userId, kind: 'answer', messageId: change.id });
+      work = true;
+    }
+    if (change.table === 'exercise_sets') work = (await setChanged(ctx, session, change)) || work;
+    if (change.table === 'attempts' && change.op === 'create' && change.values.grading_status === 'waiting_for_ai' && !change.values.has_photo) {
+      // E5: an open text or code answer is graded by the AI. A photo answer waits for its photo.
+      await queueJob(ctx.db, { userId: session.userId, kind: 'grade', attemptId: change.id });
       work = true;
     }
     if (change.table === 'ai_budgets' && 'limit_eur' in change.values) {
@@ -91,4 +97,33 @@ async function topicAdded(ctx: HookContext, session: Session, change: AppliedCha
   if (!files.rowCount) return false;
   await queueJob(ctx.db, { userId: session.userId, kind: 'match_topic', topicId: change.id });
   return true;
+}
+
+/** E1, E9, E10: a new set is created; Stop keeps what is finished; "create the missing" continues. */
+async function setChanged(ctx: HookContext, session: Session, change: AppliedChange): Promise<boolean> {
+  if (change.op === 'create') {
+    await queueJob(ctx.db, { userId: session.userId, kind: 'create_set', setId: change.id });
+    return true;
+  }
+  const v = change.values;
+  if (v.stop_at || v.deleted_at) {
+    // A job that is running notices at its next batch; one that waits is stopped now.
+    const waiting = await ctx.db.query(
+      `update jobs set status = 'cancelled', updated_at = now() where set_id = $1 and status in ('queued', 'waiting_for_budget', 'failed') returning id`,
+      [change.id],
+    );
+    if (waiting.rowCount) await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'stopped' });
+    return false;
+  }
+  if (v.retry_at) {
+    await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'queued', error: null, stop_at: null });
+    const again = await ctx.db.query(
+      `update jobs set status = 'queued', attempts = 0, run_after = now(), updated_at = now()
+        where set_id = $1 and status in ('failed', 'done', 'cancelled', 'waiting_for_budget') returning id`,
+      [change.id],
+    );
+    if (!again.rowCount) await queueJob(ctx.db, { userId: session.userId, kind: 'create_set', setId: change.id });
+    return true;
+  }
+  return false;
 }

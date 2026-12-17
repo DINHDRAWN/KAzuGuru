@@ -27,3 +27,8 @@ export async function removeMaterialFiles(filesDir: string, userId: string, mate
 export async function removeAccountFiles(filesDir: string, userId: string): Promise<void> {
   await rm(join(filesDir, userId), { recursive: true, force: true });
 }
+
+/** E6: the photo of a handwritten answer, FILES_DIR/<account>/photos/<attempt id>.<ext>. */
+export function photoPath(filesDir: string, userId: string, attemptId: string, mime: string): string {
+  return join(filesDir, userId, 'photos', `${attemptId}${UPLOAD_TYPES[mime]?.[0] ?? '.bin'}`);
+}

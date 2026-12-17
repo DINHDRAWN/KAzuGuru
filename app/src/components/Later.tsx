@@ -23,11 +23,11 @@ export function LaterNote({ note, id }: { note: string; id?: string }) {
 }
 
 export const LATER = {
-  makeExercise: 'Making an exercise from an answer is not available yet. It comes with exercises.',
-  practise: 'Practice is not available yet. It comes with exercises.',
-  create: 'Creating exercises and mock exams is not available yet.',
-  download: 'Downloading a course for offline use is not available yet.',
+  mockExam: 'Mock exams are not available yet.',
+  practise: 'No exercises yet. Tap Create to make some from your files.',
+  downloadNeedsServer: 'Downloading needs a connection to your mini PC. Try again when you are online.',
   /** SPEC, Offline use: a button that needs internet explains why it is not available. */
   needsServer: 'Adding material needs a connection to your mini PC. Try again when you are online.',
+  createNeedsServer: 'Creating exercises needs a connection to your mini PC. Exercises already here can be practised without it.',
   askNeedsServer: 'Asking a new question needs a connection to your mini PC. Saved answers can be read without it.',
 } as const;

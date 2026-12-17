@@ -53,6 +53,19 @@ const COLUMNS: Record<SyncedTable, string[]> = {
     'id', 'user_id', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'reply_to', 'outcome',
     'sources', 'saved', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
+  exercise_sets: [
+    'id', 'user_id', 'course_id', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at',
+    'retry_at', 'status', 'files_read', 'written', 'checked', 'ready', 'error', 'created_at', 'updated_at', 'deleted_at',
+    'field_times', 'seq',
+  ],
+  exercises: [
+    'id', 'user_id', 'course_id', 'set_id', 'topic_id', 'type', 'difficulty', 'prompt', 'options', 'solution', 'rubric', 'points',
+    'source_page_ids', 'status', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
+  ],
+  attempts: [
+    'id', 'user_id', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'self_score', 'ai_score', 'override_score',
+    'feedback', 'grading_status', 'max_points', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
+  ],
 };
 
 /** A change that was stored, for what has to follow it (for example processing a new file). */

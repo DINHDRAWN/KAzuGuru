@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { Course as CourseRecord, Material, Topic } from '@kazuguru/shared';
-import { ChatIcon, CheckIcon, CloseIcon, DownloadIcon, PlusIcon } from '../components/Icons.tsx';
+import { ChatIcon, CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { useCourse, useMaterials, useTopics, useUploads } from '../db/hooks.ts';
+import { useCourse, useMaterials, useOpenSets, usePracticeExercises, useTopics, useUploads } from '../db/hooks.ts';
+import { DownloadRow } from './Download.tsx';
 import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
-import { deviceKind } from '../lib/device.ts';
 import { formatDate } from '../lib/dates.ts';
 import { statusLine } from '../lib/materialStatus.ts';
 import { useServerState } from '../sync/hooks.ts';
@@ -131,6 +131,9 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   const [params, setParams] = useSearchParams();
   const tab = (['topics', 'material', 'exams'].includes(params.get('tab') ?? '') ? params.get('tab') : 'topics') as Tab;
   const [note, showNote] = useLaterNote();
+  const navigate = useNavigate();
+  const exercises = usePracticeExercises(course.id);
+  const sets = useOpenSets(course.id);
   const tabs: [Tab, string][] = [
     ['topics', 'Topics'],
     ['material', 'Material'],
@@ -140,14 +143,19 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   return (
     <>
       <div className="course-actions">
-        <button type="button" className="btn btn-primary" aria-describedby="course-note" onClick={() => showNote(LATER.practise)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          aria-describedby="course-note"
+          onClick={() => (exercises && exercises.length > 0 ? navigate(`/courses/${course.id}/practice`) : showNote(LATER.practise))}
+        >
           Practise
         </button>
         <div className="course-actions-row">
-          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.create)}>
+          <Link to={`/courses/${course.id}/create`} className="btn btn-secondary">
             <PlusIcon />
             Create
-          </button>
+          </Link>
           <Link to={`/courses/${course.id}/ask`} className="btn btn-secondary">
             <ChatIcon />
             Ask
@@ -156,13 +164,24 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
         <LaterNote note={note} id="course-note" />
       </div>
 
-      <div className="download-row">
-        <span>Not on this {deviceKind()} yet</span>
-        <button type="button" className="btn btn-text" aria-describedby="course-note" onClick={() => showNote(LATER.download)}>
-          <DownloadIcon />
-          Download
-        </button>
-      </div>
+      {sets && sets.length > 0 && (
+        <ul className="card plain-list" aria-label="Exercises being created">
+          {sets.map((set) => (
+            <li key={set.id} className="row">
+              <Link to={`/courses/${course.id}/sets/${set.id}`} className="row-link row-main">
+                <span className="row-title-small">
+                  {set.status === 'failed' || set.status === 'stopped'
+                    ? `${set.count - set.ready} of ${set.count} exercises are missing`
+                    : `Creating exercises: ${set.ready} of ${set.count} ready`}
+                </span>
+                {set.error && <span className="row-detail error-text">{set.error}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <DownloadRow course={course} exercises={exercises?.length ?? 0} />
 
       <div className="tabs" role="group" aria-label="Course content">
         {tabs.map(([key, label]) => (
@@ -208,7 +227,7 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
       {tab === 'exams' && (
         <div className="section">
           <div className="empty-card">Your mock exams appear here.</div>
-          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.create)}>
+          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.mockExam)}>
             Create mock exam
           </button>
         </div>
