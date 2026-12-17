@@ -104,6 +104,10 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | R3 | Never schedule a repetition after the course's exam date |
 | R4 | Rank topics by average score over the last 10 attempts |
 
+- An exercise becomes due only after its first attempt. The first repetition is after 1 day; each attempt with 80% or more moves one step up the intervals.
+- An answer that still waits for its grade counts like 50–79% until the grade arrives.
+- A repetition that would come after the exam is moved to the day before it. On and after the exam date, nothing of that course is due until a new date is set.
+
 ### Login
 
 | ID | Requirement |

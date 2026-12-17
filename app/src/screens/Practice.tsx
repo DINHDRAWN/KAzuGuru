@@ -9,9 +9,11 @@ import {
   type MultipleChoiceSolution,
   type NumericSolution,
   type TextSolution,
+  localDay,
 } from '@kazuguru/shared';
 import { ChevronIcon, CloseIcon, FileIcon } from '../components/Icons.tsx';
 import { answerExercise, practiceOrder, selfGrade } from '../db/exercises.ts';
+import { dueExercises } from '../db/repetition.ts';
 import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -31,39 +33,52 @@ export function Practice() {
   // "Practise weak topics" after a mock exam: only these topics ("none": the whole course).
   const topics = params.get('topics');
   const topicIds = topics ? topics.split(',') : null;
+  // R1: the exercises due today, of this course, or of all courses (Home's Start practice).
+  const due = params.get('due') === '1';
+  const allCourses = !courseId;
   const n = Math.max(1, Number(params.get('n')) || 1);
   const course = useCourse(courseId);
   const navigate = useNavigate();
-  const key = sessionKey(courseId ?? '', setId ?? (topics ? `topics-${topics}` : null));
+  const scope = due ? `due-${localDay(new Date())}` : (setId ?? (topics ? `topics-${topics}` : null));
+  const key = sessionKey(courseId ?? 'all-courses', scope);
   const [session, setSession] = useState<Session | null>(() => loadSession(key));
 
   useEffect(() => {
-    if (session || !courseId) return;
-    void practiceOrder(courseId, setId, topicIds).then((ids) => {
+    if (session) return;
+    const order = due
+      ? dueExercises(courseId).then((list) => list.map((d) => d.exerciseId))
+      : courseId
+        ? practiceOrder(courseId, setId, topicIds)
+        : Promise.resolve([]);
+    void order.then((ids) => {
       const next = { ids, attempts: {} };
       saveSession(key, next);
       setSession(next);
     });
-  }, [session, courseId, setId, key]);
+  }, [session, courseId, setId, key, due]);
 
   const exerciseId = session?.ids[n - 1];
   const exercise = useExercise(exerciseId);
 
-  if (course === undefined || !session || (exerciseId && exercise === undefined)) return null;
-  if (course === null) return <CourseNotFound />;
+  if ((!allCourses && course === undefined) || !session || (exerciseId && exercise === undefined)) return null;
+  if (!allCourses && !course) return <CourseNotFound />;
 
   const total = session.ids.length;
-  const close = `/courses/${course.id}`;
+  const close = course ? `/courses/${course.id}` : '/';
   const go = (index: number) => setParams((p) => ({ ...Object.fromEntries(p), n: String(index) }), { replace: true });
 
   if (total === 0) {
     return (
       <PracticeFrame close={close} progress={0} label="0/0">
-        <h1 className="exercise-title">Nothing to practise yet</h1>
-        <p>Create exercises for this course first.</p>
-        <Link to={`/courses/${course.id}/create`} className="btn btn-primary">
-          Create exercises
-        </Link>
+        <main className="screen-main practice-main">
+          <h1 className="exercise-title">{due ? 'Nothing is due today' : 'Nothing to practise yet'}</h1>
+          <p>{due ? 'Exercises come back here on the day they are due.' : 'Create exercises for this course first.'}</p>
+          {course && !due && (
+            <Link to={`/courses/${course.id}/create`} className="btn btn-primary">
+              Create exercises
+            </Link>
+          )}
+        </main>
       </PracticeFrame>
     );
   }
@@ -98,7 +113,7 @@ export function Practice() {
       {attemptId ? (
         <Result exercise={exercise} attemptId={attemptId} onNext={() => go(n + 1)} last={n === total} />
       ) : (
-        <Question key={exercise.id} exercise={exercise} onAnswered={onAnswered} />
+        <Question key={exercise.id} exercise={exercise} onAnswered={onAnswered} showCourse={allCourses} />
       )}
     </PracticeFrame>
   );
@@ -126,9 +141,11 @@ function PracticeFrame(props: { close: string; progress: number; label: string; 
   );
 }
 
-export function ExerciseHead({ exercise }: { exercise: Exercise }) {
+export function ExerciseHead({ exercise, showCourse = false }: { exercise: Exercise; showCourse?: boolean }) {
   const topics = useTopics(exercise.course_id);
-  const topic = topics?.find((t) => t.id === exercise.topic_id)?.name ?? 'Whole course';
+  const course = useCourse(showCourse ? exercise.course_id : undefined);
+  const topicName = topics?.find((t) => t.id === exercise.topic_id)?.name ?? 'Whole course';
+  const topic = showCourse && course ? `${course.name} · ${topicName}` : topicName;
   return (
     <div className="exercise-meta">
       <span className="subtitle">{topic}</span>
@@ -139,7 +156,7 @@ export function ExerciseHead({ exercise }: { exercise: Exercise }) {
   );
 }
 
-function Question({ exercise, onAnswered }: { exercise: Exercise; onAnswered: (attemptId: string) => void }) {
+function Question({ exercise, onAnswered, showCourse }: { exercise: Exercise; onAnswered: (attemptId: string) => void; showCourse: boolean }) {
   const [choice, setChoice] = useState<number | null>(null);
   const [value, setValue] = useState('');
   const [working, setWorking] = useState('');
@@ -174,7 +191,7 @@ function Question({ exercise, onAnswered }: { exercise: Exercise; onAnswered: (a
   return (
     <>
       <main className="screen-main practice-main">
-        <ExerciseHead exercise={exercise} />
+        <ExerciseHead exercise={exercise} showCourse={showCourse} />
         <h1 className="exercise-title">{title(exercise)}</h1>
         {task(exercise) && <p className="exercise-task">{task(exercise)}</p>}
 

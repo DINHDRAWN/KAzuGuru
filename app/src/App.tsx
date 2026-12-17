@@ -50,6 +50,7 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/create', element: <Create /> },
       { path: '/courses/:courseId/sets/:setId', element: <SetProgress /> },
       { path: '/courses/:courseId/practice', element: <Practice /> },
+      { path: '/practice', element: <Practice /> },
       { path: '/courses/:courseId/exams/:examId', element: <ExamHome /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId', element: <ExamRun /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId/results', element: <ExamResults /> },

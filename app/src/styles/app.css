@@ -2276,3 +2276,8 @@ li + li > .idea-row {
   color: var(--muted);
   font-weight: 500;
 }
+
+/* A low score or points lost, right of the margin line (DESIGN.md: correction). */
+.row-margin-low {
+  color: var(--correction);
+}

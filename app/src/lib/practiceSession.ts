@@ -50,6 +50,9 @@ export function unfinishedSession(courseId: string): { key: string; query: strin
       if (!key?.startsWith(`${PREFIX}${courseId}:`)) continue;
       const session = loadSession(key);
       if (!session || session.ids.length === 0) continue;
+      // A practice of yesterday's due exercises is over: today has its own.
+      const due = /:due-(\d{4}-\d{2}-\d{2})$/.exec(key);
+      if (due && due[1] !== todayKey()) continue;
       const done = session.ids.filter((id) => session.attempts[id]).length;
       if (done === 0 || done >= session.ids.length) continue;
       if (!best || (session.updatedAt ?? '') > (best.session.updatedAt ?? '')) best = { key, session };
@@ -61,7 +64,14 @@ export function unfinishedSession(courseId: string): { key: string; query: strin
   const { key, session } = best;
   const setPart = key.slice(`${PREFIX}${courseId}:`.length);
   const done = session.ids.filter((id) => session.attempts[id]).length;
-  const scope = setPart === 'all' ? '' : setPart.startsWith('topics-') ? `topics=${setPart.slice(7)}&` : `set=${setPart}&`;
+  const scope =
+    setPart === 'all'
+      ? ''
+      : setPart.startsWith('topics-')
+        ? `topics=${setPart.slice(7)}&`
+        : setPart.startsWith('due-')
+          ? 'due=1&'
+          : `set=${setPart}&`;
   return {
     key,
     query: `${scope}n=`,
@@ -69,4 +79,9 @@ export function unfinishedSession(courseId: string): { key: string; query: strin
     total: session.ids.length,
     next: session.ids.findIndex((id) => !session.attempts[id]) + 1,
   };
+}
+
+function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

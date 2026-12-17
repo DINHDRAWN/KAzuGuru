@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { OfflineIcon } from '../components/Icons.tsx';
 import { TabScreen } from '../components/Screens.tsx';
-import { useCourses } from '../db/hooks.ts';
+import { useCourses, useDue, useWeakestTopics } from '../db/hooks.ts';
+import type { DueExercise } from '../db/repetition.ts';
+import type { Course } from '@kazuguru/shared';
 import { useServerState, useWaiting } from '../sync/hooks.ts';
 import { examsForHome, formatDateWithWeekday, todayLocal } from '../lib/dates.ts';
 
@@ -9,7 +11,9 @@ export function Home() {
   const courses = useCourses();
   const server = useServerState();
   const waiting = useWaiting();
-  if (!courses) return null;
+  const due = useDue();
+  const weakest = useWeakestTopics();
+  if (!courses || !due || !weakest) return null;
 
   // The number of waiting changes shows only while the server cannot be reached (SPEC, Screens).
   const showWaiting = server?.status === 'away' && (waiting?.count ?? 0) > 0;
@@ -43,10 +47,15 @@ export function Home() {
       ) : (
         <section className="hero" aria-label="Exercises due">
           <div className="hero-count">
-            <span className="hero-number">0</span>
-            <span className="hero-label">exercises due</span>
+            <span className="hero-number">{due.length}</span>
+            <span className="hero-label">{due.length === 1 ? 'exercise due' : 'exercises due'}</span>
           </div>
-          <p className="hero-text">Create exercises in a course to start practising.</p>
+          <p className="hero-text">{dueText(due, courses)}</p>
+          {due.length > 0 && (
+            <Link to="/practice?due=1" className="hero-button">
+              Start practice
+            </Link>
+          )}
         </section>
       )}
 
@@ -98,9 +107,36 @@ export function Home() {
           <h2 id="weak-title" className="section-title">
             Weakest topics
           </h2>
+          {weakest.length > 0 && <span className="section-note">Score out of 100</span>}
         </div>
-        <div className="empty-card">Your weakest topics appear here once you have practised.</div>
+        {weakest.length === 0 ? (
+          <div className="empty-card">Your weakest topics appear here once you have practised.</div>
+        ) : (
+          <ul className="card plain-list">
+            {weakest.map((topic) => (
+              <li key={topic.topicId} className="row">
+                <Link to={`/courses/${topic.courseId}`} className="row-main row-link">
+                  <span className="row-title-small">{topic.name}</span>
+                  <span className="row-detail">{courses.find((c) => c.id === topic.courseId)?.name}</span>
+                </Link>
+                <span className={topic.score! < 50 ? 'row-margin row-margin-low' : 'row-margin'}>
+                  {topic.score}
+                  <span className="visually-hidden"> out of 100</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </TabScreen>
   );
+}
+
+/** "5 from Example course 1, 14 from Example course 2" */
+function dueText(due: DueExercise[], courses: Course[]): string {
+  if (due.length === 0) return 'Exercises you have answered come back here on the day they are due.';
+  const counts = new Map<string, number>();
+  for (const d of due) counts.set(d.courseId, (counts.get(d.courseId) ?? 0) + 1);
+  const parts = [...counts].map(([id, n]) => `${n} from ${courses.find((c) => c.id === id)?.name ?? 'a course'}`);
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }

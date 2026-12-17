@@ -2,13 +2,16 @@ import { Link } from 'react-router';
 import type { Course } from '@kazuguru/shared';
 import { ChevronIcon, PlusIcon } from '../components/Icons.tsx';
 import { TabScreen } from '../components/Screens.tsx';
-import { useCourses, useTopicCounts } from '../db/hooks.ts';
+import { useCourses, useDue, useTopicCounts } from '../db/hooks.ts';
 import { formatDate } from '../lib/dates.ts';
 
 export function Courses() {
   const courses = useCourses();
   const topicCounts = useTopicCounts();
-  if (!courses || !topicCounts) return null;
+  const due = useDue();
+  if (!courses || !topicCounts || !due) return null;
+  const dueCounts = new Map<string, number>();
+  for (const d of due) dueCounts.set(d.courseId, (dueCounts.get(d.courseId) ?? 0) + 1);
 
   const active = courses.filter((c) => !c.archived);
   const archived = courses.filter((c) => c.archived);
@@ -43,7 +46,7 @@ export function Courses() {
           <div className="list-head" aria-hidden="true">
             Due today
           </div>
-          <CourseList courses={active} topicCounts={topicCounts} showDue />
+          <CourseList courses={active} topicCounts={topicCounts} dueCounts={dueCounts} showDue />
         </div>
       ) : (
         <div className="empty-card">All your courses are archived.</div>
@@ -55,14 +58,14 @@ export function Courses() {
             <ChevronIcon />
             Archived ({archived.length})
           </summary>
-          <CourseList courses={archived} topicCounts={topicCounts} showDue={false} />
+          <CourseList courses={archived} topicCounts={topicCounts} dueCounts={dueCounts} showDue={false} />
         </details>
       )}
     </TabScreen>
   );
 }
 
-function CourseList(props: { courses: Course[]; topicCounts: Map<string, number>; showDue: boolean }) {
+function CourseList(props: { courses: Course[]; topicCounts: Map<string, number>; dueCounts: Map<string, number>; showDue: boolean }) {
   return (
     <ul className="card plain-list">
       {props.courses.map((course) => {
@@ -88,9 +91,10 @@ function CourseList(props: { courses: Course[]; topicCounts: Map<string, number>
               </Link>
             </div>
             {props.showDue && (
-              // Exercises come in milestone 5; until then nothing is due.
-              <span className="row-margin row-margin-muted">
-                0<span className="visually-hidden"> exercises due today</span>
+              // R1: the number of exercises due today.
+              <span className={(props.dueCounts.get(course.id) ?? 0) === 0 ? 'row-margin row-margin-muted' : 'row-margin'}>
+                {props.dueCounts.get(course.id) ?? 0}
+                <span className="visually-hidden"> exercises due today</span>
               </span>
             )}
           </li>

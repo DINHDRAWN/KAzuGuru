@@ -5,7 +5,7 @@ import { ChatIcon, CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.ts
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { useCourse, useExams, useMaterials, useOpenSets, usePracticeExercises, useTopics, useUploads } from '../db/hooks.ts';
+import { useCourse, useDue, useExams, useMaterials, useOpenSets, usePracticeExercises, useTopicStats, useTopics, useUploads } from '../db/hooks.ts';
 import { examExercises, listRuns, runAttempts } from '../db/exams.ts';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DownloadRow } from './Download.tsx';
@@ -136,6 +136,8 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   const [note, showNote] = useLaterNote();
   const navigate = useNavigate();
   const exercises = usePracticeExercises(course.id);
+  const due = useDue(course.id);
+  const stats = useTopicStats(course.id);
   // A practice that is not finished can be continued (it is kept on this device).
   const [unfinished] = useState(() => unfinishedSession(course.id));
   const sets = useOpenSets(course.id);
@@ -178,9 +180,15 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
             type="button"
             className="btn btn-primary"
             aria-describedby="course-note"
-            onClick={() => (exercises && exercises.length > 0 ? navigate(`/courses/${course.id}/practice`) : showNote(LATER.practise))}
+            onClick={() =>
+              due && due.length > 0
+                ? navigate(`/courses/${course.id}/practice?due=1`)
+                : exercises && exercises.length > 0
+                  ? navigate(`/courses/${course.id}/practice`)
+                  : showNote(LATER.practise)
+            }
           >
-            Practise
+            {due && due.length > 0 ? `Practise, ${due.length} due` : 'Practise'}
           </button>
         )}
         <div className="course-actions-row">
@@ -233,17 +241,31 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
         <div className="section">
           {topics.length > 0 ? (
             <ul className="card plain-list">
-              {topics.map((topic) => (
-                <li key={topic.id} className="row">
-                  <div className="row-main">
-                    <span className="row-title-small">{topic.name}</span>
-                    <span className="row-detail">Not practised yet</span>
-                  </div>
-                  <span className="row-margin row-margin-muted">
-                    –<span className="visually-hidden">no score yet</span>
-                  </span>
-                </li>
-              ))}
+              {topics.map((topic) => {
+                const stat = stats?.find((s) => s.topicId === topic.id);
+                const score = stat?.score ?? null;
+                const count = stat?.exercises ?? 0;
+                return (
+                  <li key={topic.id} className="row">
+                    <div className="row-main">
+                      <span className="row-title-small">{topic.name}</span>
+                      <span className="row-detail">
+                        {score === null ? 'Not practised yet' : `${count} ${count === 1 ? 'exercise' : 'exercises'}`}
+                      </span>
+                    </div>
+                    {score === null ? (
+                      <span className="row-margin row-margin-muted">
+                        –<span className="visually-hidden">no score yet</span>
+                      </span>
+                    ) : (
+                      <span className={score < 50 ? 'row-margin row-margin-low' : 'row-margin'}>
+                        {score}
+                        <span className="visually-hidden"> out of 100</span>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div className="empty-card">No topics yet. The pages of your files are matched to the topics you add.</div>

@@ -6,6 +6,7 @@ import { currentBudget, getMaterial, getPage, listMaterials } from './materials.
 import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
 import { getAttempt, getExercise, getPhoto, getSet, openSets, practiceExercises } from './exercises.ts';
 import { examExercises, getExam, getRun, listExams, listRuns, runAttempts } from './exams.ts';
+import { dueExercises, topicStats, weakestTopics } from './repetition.ts';
 import type { Message } from '@kazuguru/shared';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
@@ -149,4 +150,18 @@ export function useExamExercises(examId: string | undefined) {
 
 export function useRunAttempts(runId: string | undefined) {
   return useLiveQuery(async () => (runId ? runAttempts(runId) : []), [runId]);
+}
+
+/** R1: exercises due today, of one course or of all; undefined while loading. */
+export function useDue(courseId?: string) {
+  return useLiveQuery(() => dueExercises(courseId), [courseId]);
+}
+
+/** R4: topics with their exercises and scores. */
+export function useTopicStats(courseId?: string) {
+  return useLiveQuery(() => topicStats(courseId), [courseId]);
+}
+
+export function useWeakestTopics() {
+  return useLiveQuery(() => weakestTopics(), []);
 }

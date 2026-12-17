@@ -4,6 +4,7 @@ export * from './sync.ts';
 export * from './quotes.ts';
 export * from './grading.ts';
 export * from './exams.ts';
+export * from './repetition.ts';
 export type { LoginRequest, PushRequest } from './schemas.ts';
 
 /** A new record id, created on the device (sync rule 1). */
