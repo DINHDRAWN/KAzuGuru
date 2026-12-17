@@ -42,6 +42,12 @@ const EXERCISE_FIELDS = [
   'source_page_ids', 'status',
 ];
 
+function notEnough(ready: number): string {
+  return ready === 0
+    ? 'The AI could not write exercises that pass the checks from these pages.'
+    : 'Not all exercises passed the checks. The AI could not write enough correct ones from these pages.';
+}
+
 /** The set could not be completed; the message is for the user (E10). */
 export class SetError extends Error {
   constructor(message: string) {
@@ -165,46 +171,43 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
 
   const topicIds = topics.rows.map((t) => t.id);
   let ready = await readyCount(ctx, set.id);
-  let written = set.written;
-  let checked = set.checked;
-  const missing = set.count - ready;
-  const maxBatches = Math.ceil(missing / BATCH) * TRIES_PER_BATCH;
+  if (ready >= set.count) {
+    await setProgress(ctx, set, { status: 'done', ready, error: null });
+    return 'done';
+  }
+  // Some exercises fail their checks; after this many batches without enough, the set fails.
+  const maxBatches = Math.ceil(set.count / BATCH) * TRIES_PER_BATCH;
+  if (job.progress >= maxBatches) throw new SetError(notEnough(ready));
 
-  for (let batch = 0; ready < set.count && batch < maxBatches; batch++) {
-    set = await loadSet(ctx, set.id);
-    if (!set) return 'done';
-    if (set.stop_at) {
-      await setProgress(ctx, set, { status: 'stopped' });
-      return 'done';
-    }
-    const want = Math.min(BATCH, set.count - ready);
-    const slots = Array.from({ length: want }, (_, i): ExerciseType | 'any' => (set!.types.length ? set!.types[(ready + i) % set!.types.length]! : 'any'));
-    // Batches of an earlier run (before Stop or a failure) count too, so a retry reads other pages.
-    const given = batchPages(pages, Math.floor(set.written / BATCH) + batch, set.id).map((p, i) => ({ ...p, ref: `P${i + 1}` }));
-    const refs = given.map((p) => p.ref);
-    const avoid = (
-      await ctx.db.query<{ prompt: string }>(
-        `select prompt from exercises where course_id = $1 and user_id = $2 and deleted_at is null order by created_at desc limit 40`,
-        [set.course_id, set.user_id],
-      )
-    ).rows.map((e) => e.prompt.split('\n')[0]!);
+  // One batch per run: then other waiting work comes first, and the set continues after it.
+  const want = Math.min(BATCH, set.count - ready);
+  const slots = Array.from({ length: want }, (_, i): ExerciseType | 'any' => (set!.types.length ? set!.types[(ready + i) % set!.types.length]! : 'any'));
+  // Batches of an earlier run (before Stop or a failure) count too, so a retry reads other pages.
+  const given = batchPages(pages, Math.floor(set.written / BATCH), set.id).map((p, i) => ({ ...p, ref: `P${i + 1}` }));
+  const refs = given.map((p) => p.ref);
+  const avoid = (
+    await ctx.db.query<{ prompt: string }>(
+      `select prompt from exercises where course_id = $1 and user_id = $2 and deleted_at is null order by created_at desc limit 40`,
+      [set.course_id, set.user_id],
+    )
+  ).rows.map((e) => e.prompt.split('\n')[0]!);
 
-    // Step 4: write.
-    const result = await ctx.ai.structured(
-      set.user_id,
-      'exercises',
-      writeRequest({ pages: given, slots, difficulty: set.difficulty, topics: topics.rows, avoid, courseLanguage: course.rows[0]?.language ?? 'material' }),
-      writeSchema(refs, topicIds),
-    );
-    // Step 5: reject missing fields and unknown pages.
-    const valid = result.exercises
-      .slice(0, want)
-      .map((w) => validateWritten(w, { refs, topicIds, types: set!.types.length ? set!.types : null }))
-      .filter((v): v is CheckedFields => !('rejected' in v));
-    written += Math.min(result.exercises.length, want);
-    await setProgress(ctx, set, { written: Math.min(written, set.count) });
-    if (valid.length === 0) continue;
+  // Step 4: write.
+  const result = await ctx.ai.structured(
+    set.user_id,
+    'exercises',
+    writeRequest({ pages: given, slots, difficulty: set.difficulty, topics: topics.rows, avoid, courseLanguage: course.rows[0]?.language ?? 'material' }),
+    writeSchema(refs, topicIds),
+  );
+  // Step 5: reject missing fields and unknown pages.
+  const valid = result.exercises
+    .slice(0, want)
+    .map((w) => validateWritten(w, { refs, topicIds, types: set!.types.length ? set!.types : null }))
+    .filter((v): v is CheckedFields => !('rejected' in v));
+  const written = set.written + Math.min(result.exercises.length, want);
+  await setProgress(ctx, set, { written });
 
+  if (valid.length > 0) {
     // Steps 6 and 7: a second call checks every exercise.
     const toCheck: ExerciseToCheck[] = valid.map((e, i) => ({
       id: `E${i + 1}`,
@@ -216,20 +219,15 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
     }));
     const check = await ctx.ai.structured(set.user_id, 'exercises', checkRequest(given, toCheck), checkSchema(toCheck.map((e) => e.id)));
     const passed = valid.filter((e, i) => passesCheck(e, check.results.find((r) => r.id === `E${i + 1}`)));
-    const room = set.count - ready;
-    const keep = passed.slice(0, room);
+    const keep = passed.slice(0, set.count - ready);
     await saveExercises(ctx, set, keep, given);
     ready += keep.length;
-    checked += valid.length;
-    await setProgress(ctx, set, { checked: Math.min(checked, set.count), ready });
+    await setProgress(ctx, set, { checked: set.checked + valid.length, ready });
   }
 
   if (ready < set.count) {
-    throw new SetError(
-      ready === 0
-        ? 'The AI could not write exercises that pass the checks from these pages.'
-        : 'Not all exercises passed the checks. The AI could not write enough correct ones from these pages.',
-    );
+    if (job.progress + 1 >= maxBatches) throw new SetError(notEnough(ready));
+    return 'queued';
   }
   await setProgress(ctx, set, { status: 'done', ready, error: null });
   return 'done';

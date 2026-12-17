@@ -118,7 +118,7 @@ async function setChanged(ctx: HookContext, session: Session, change: AppliedCha
   if (v.retry_at) {
     await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'queued', error: null, stop_at: null });
     const again = await ctx.db.query(
-      `update jobs set status = 'queued', attempts = 0, run_after = now(), updated_at = now()
+      `update jobs set status = 'queued', attempts = 0, progress = 0, run_after = now(), updated_at = now()
         where set_id = $1 and status in ('failed', 'done', 'cancelled', 'waiting_for_budget') returning id`,
       [change.id],
     );

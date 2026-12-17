@@ -38,10 +38,13 @@ export interface JobRow {
   set_id: string | null;
   attempt_id: string | null;
   attempts: number;
+  /** Parts done so far: the batches of a set. */
+  progress: number;
 }
 
 /** How a job run ended, if not with an error. */
-export type JobOutcome = 'done' | 'waiting_for_approval';
+/** queued: a part is done, and the job continues after other waiting work (see Worker). */
+export type JobOutcome = 'done' | 'waiting_for_approval' | 'queued';
 
 interface MaterialRow {
   id: string;

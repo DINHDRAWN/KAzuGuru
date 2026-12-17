@@ -205,6 +205,31 @@ describe('E9, E10: Stop, failures and the missing exercises', () => {
     expect(await exercisesOf(setId)).toHaveLength(10);
   });
 
+  it('lets answers to questions go first while a set is being created', async () => {
+    await setUp();
+    const slides = await addFile('Slides.txt', PAGES);
+    await createSet([slides], { count: 15, types: ['open_text'] });
+    await push(server, device, [
+      changeOf('messages', randomUUID(), 'create', {
+        created_at: new Date().toISOString(),
+        course_id: courseId,
+        conversation_id: randomUUID(),
+        role: 'user',
+        text: 'What does group fairness compare across groups?',
+        material_ids: [slides],
+        page_id: null,
+      }),
+    ]);
+    await server.worker.drain();
+    const kinds = fake.requests.map((r) => {
+      const text = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('');
+      return text.includes('<write_exercises>') ? 'write' : text.includes('<question>') ? 'answer' : 'other';
+    });
+    // The set was asked for first, but the question is answered before its first batch.
+    expect(kinds.indexOf('answer')).toBeLessThan(kinds.indexOf('write'));
+    expect(kinds.filter((k) => k === 'write')).toHaveLength(3);
+  });
+
   it('waits at the monthly limit (rule 6)', async () => {
     await setUp({ limitEur: 0 });
     const slides = await addFile('Slides.txt', PAGES);

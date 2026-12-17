@@ -55,6 +55,7 @@ const PROVIDER_BUSY =
 
 /**
  * Runs server jobs one after the other (SPEC: the server keeps working when the app is closed).
+ * Answers and grades go first, as someone waits for them; then files; then sets of exercises.
  * Jobs survive restarts: one that was running continues where it stopped.
  */
 export class Worker {
@@ -108,8 +109,10 @@ export class Worker {
       const claimed = await this.ctx.db.query<JobRow>(
         `update jobs set status = 'running', updated_at = now()
           where id = (select id from jobs where status = 'queued' and run_after <= now() and deleted_at is null
-                      order by created_at limit 1 for update skip locked)
-          returning id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, attempts`,
+                      order by case kind when 'answer' then 0 when 'grade' then 0 when 'create_set' then 2 else 1 end,
+                               created_at
+                      limit 1 for update skip locked)
+          returning id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, attempts, progress`,
       );
       const job = claimed.rows[0];
       if (!job) return;
@@ -125,7 +128,12 @@ export class Worker {
   private async run(job: JobRow): Promise<void> {
     try {
       const outcome = await runJob(this.ctx, job);
-      await this.ctx.db.query(`update jobs set status = $2, error = null, updated_at = now() where id = $1`, [job.id, outcome]);
+      // A long job (a set of exercises) works in parts; between them, answers, grades and files
+      // that someone waits for come first.
+      await this.ctx.db.query(
+        `update jobs set status = $2, error = null, progress = progress + $3, updated_at = now() where id = $1`,
+        [job.id, outcome, outcome === 'queued' ? 1 : 0],
+      );
     } catch (error) {
       await this.failed(job, error);
     }
