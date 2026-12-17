@@ -20,6 +20,8 @@ export async function exportAllData(): Promise<void> {
     exercise_sets: notDeleted(await db.exercise_sets.toArray()),
     exercises: notDeleted(await db.exercises.toArray()),
     attempts: notDeleted(await db.attempts.toArray()),
+    mock_exams: notDeleted(await db.exams.toArray()),
+    mock_exam_sittings: notDeleted(await db.exam_runs.toArray()),
     activity: await db.activity.orderBy('happened_at').toArray(),
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

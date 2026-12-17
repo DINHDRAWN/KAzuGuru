@@ -12,6 +12,7 @@ import {
   type SyncedTable,
 } from '@kazuguru/shared';
 import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
+import { takenExamIds } from './exams.ts';
 
 /**
  * Exercises (E1–E10). Like everything else, screens write requests and answers into the local
@@ -27,6 +28,8 @@ export interface NewSet {
   difficulty: Difficulty;
   count: number;
   fromMessageId?: string | null;
+  /** M1: a mock exam, with its minutes and total points. */
+  exam?: { minutes: number; points: number } | null;
 }
 
 export async function createSet(input: NewSet): Promise<string> {
@@ -38,11 +41,15 @@ export async function createSet(input: NewSet): Promise<string> {
     const fields = {
       created_at: now,
       course_id: input.courseId,
+      kind: input.exam ? ('exam' as const) : ('practice' as const),
+      duration_minutes: input.exam?.minutes ?? null,
+      total_points: input.exam?.points ?? null,
       topic_ids: input.topicIds,
       material_ids: input.materialIds,
       types: input.types,
       difficulty: input.difficulty,
-      count: input.count,
+      // A mock exam's number of questions is set by the server's plan.
+      count: input.exam ? 1 : input.count,
       from_message_id: input.fromMessageId ?? null,
     };
     await db.exercise_sets.add({
@@ -109,25 +116,39 @@ export async function openSets(courseId: string): Promise<ExerciseSet[]> {
   const sets = await db.exercise_sets
     .where('course_id')
     .equals(courseId)
-    .filter((s) => s.deleted_at === null && s.from_message_id === null && (s.status !== 'done' || s.ready < s.count))
+    .filter((s) => s.deleted_at === null && s.from_message_id === null && (s.status !== 'done' || s.ready < s.count) && !(s.kind === 'exam' && s.status === 'stopped'))
     .toArray();
   return sets.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** Exercises that can be practised. */
-export async function practiceExercises(courseId: string, setId?: string | null): Promise<Exercise[]> {
+/**
+ * Exercises that can be practised. The questions of a mock exam join them once that exam has been
+ * handed in, so its solutions are not seen before (M4). `topicIds` limits them to topics ("none":
+ * the exercises for the whole course).
+ */
+export async function practiceExercises(courseId: string, setId?: string | null, topicIds?: string[] | null): Promise<Exercise[]> {
   const exercises = setId
     ? await db.exercises.where('set_id').equals(setId).toArray()
     : await db.exercises.where('course_id').equals(courseId).toArray();
-  return exercises.filter((e) => e.deleted_at === null && e.status === 'ready');
+  const examSets = new Set(
+    (await db.exercise_sets.where('course_id').equals(courseId).filter((s) => s.kind === 'exam').toArray()).map((s) => s.id),
+  );
+  const taken = await takenExamIds(courseId);
+  return exercises.filter(
+    (e) =>
+      e.deleted_at === null &&
+      e.status === 'ready' &&
+      (!examSets.has(e.set_id) || taken.has(e.set_id)) &&
+      (!topicIds || topicIds.includes(e.topic_id ?? 'none')),
+  );
 }
 
 /**
  * The order of a practice session: exercises never tried first, then those with the lowest last
  * score. (Due dates come with repetition, milestone 7.)
  */
-export async function practiceOrder(courseId: string, setId?: string | null): Promise<string[]> {
-  const exercises = await practiceExercises(courseId, setId);
+export async function practiceOrder(courseId: string, setId?: string | null, topicIds?: string[] | null): Promise<string[]> {
+  const exercises = await practiceExercises(courseId, setId, topicIds);
   const attempts = await db.attempts.where('course_id').equals(courseId).toArray();
   const last = new Map<string, Attempt>();
   for (const a of attempts.sort((x, y) => x.created_at.localeCompare(y.created_at))) last.set(a.exercise_id, a);

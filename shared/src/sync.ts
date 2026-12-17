@@ -80,7 +80,9 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   ai_budgets: ['server only'],
   // A device writes questions; answers come from the server.
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id'],
-  exercise_sets: ['created_at', 'course_id', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id'],
+  exercise_sets: ['created_at', 'course_id', 'kind', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id'],
+  exams: ['server only'],
+  exam_runs: ['created_at', 'exam_id', 'course_id', 'started_at', 'draft_answers'],
   // Exercises are written by the server only.
   exercises: ['server only'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'grading_status', 'max_points'],
@@ -96,6 +98,8 @@ export const CHANGEABLE_LATER: Partial<Record<SyncedTable, string[]>> = {
   exercises: ['status'],
   // An answer stays as given (SPEC, Data model); only its score can be added or changed (E8).
   attempts: ['self_score', 'override_score', 'grading_status'],
+  // Answers change until the exam is handed in; then they become attempts (SPEC, Data model).
+  exam_runs: ['draft_answers', 'handed_in_at'],
 };
 
 /** C2: files that can be added, and their size limit. */
@@ -110,6 +114,9 @@ export const UPLOAD_TYPES: Record<string, string[]> = {
 export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
 /** E1: at most this many exercises in one set; 50 is the course download's default. */
 export const MAX_SET_SIZE = 50;
+/** M1: a mock exam's limits. */
+export const EXAM_MINUTES = { min: 10, max: 240 } as const;
+export const EXAM_POINTS = { min: 5, max: 200 } as const;
 /** An answer, text or code, may be this long. */
 export const ANSWER_MAX_LENGTH = 20_000;
 /** E6: a photo of a handwritten answer may be this large. */

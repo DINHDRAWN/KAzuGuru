@@ -26,15 +26,17 @@ export class FakeProvider implements AiProvider {
 
   /** Writes the exercises asked for in <slots>, from sentences of the given pages. */
   private fakeWrite(text: string) {
-    const slots = JSON.parse(/<slots>([\s\S]*?)<\/slots>/.exec(text)?.[1] ?? '[]') as string[];
+    const slots = JSON.parse(/<slots>([\s\S]*?)<\/slots>/.exec(text)?.[1] ?? '[]') as { type: string; points?: number; topic_id?: string | null }[];
     const topics = JSON.parse(/<topics>([\s\S]*?)<\/topics>/.exec(text)?.[1] ?? '[]') as { id: string }[];
     const sentences = pageSentences(text).filter((s) => s.sentence.split(' ').length >= 5);
     const exercises = slots.map((slot) => {
       const { ref, sentence } = sentences[this.sentenceAt++ % Math.max(1, sentences.length)] ?? { ref: 'P1', sentence: 'No text.' };
-      const type = slot === 'any' ? 'open_text' : slot;
+      const type = slot.type === 'any' ? 'open_text' : slot.type;
+      // A mock exam's slot gives the points; the rubric adds up to them.
+      const points = slot.points;
       const base = {
         type,
-        topic_id: topics[0]?.id ?? null,
+        topic_id: slot.topic_id !== undefined ? slot.topic_id : (topics[0]?.id ?? null),
         options: null,
         correct_option: null,
         value: null,
@@ -54,7 +56,7 @@ export class FakeProvider implements AiProvider {
           task: 'Choose the statement that the material makes.',
           options: [sentence, 'The material says nothing like this, A.', 'The material says nothing like this, B.', 'The material says nothing like this, C.'],
           correct_option: wrong ? 1 : 0,
-          rubric: [{ points: 1, criterion: 'Correct answer' }],
+          rubric: [{ points: points ?? 1, criterion: 'Correct answer' }],
         };
       }
       if (type === 'numeric') {
@@ -65,7 +67,7 @@ export class FakeProvider implements AiProvider {
           value: sentence.split(' ').length,
           tolerance: 0,
           unit: 'words',
-          rubric: [{ points: 1, criterion: 'Correct number' }],
+          rubric: [{ points: points ?? 1, criterion: 'Correct number' }],
         };
       }
       if (type === 'code') {
@@ -76,7 +78,7 @@ export class FakeProvider implements AiProvider {
           task: `Write a Python function text() that returns "${words}".`,
           model_answer: `def text():\n    return "${words}"`,
           language: 'Python',
-          rubric: [{ points: 2, criterion: 'Returns the right text' }],
+          rubric: [{ points: points ?? 2, criterion: 'Returns the right text' }],
         };
       }
       return {
@@ -84,10 +86,13 @@ export class FakeProvider implements AiProvider {
         title: 'Explain a passage',
         task: `Explain in your own words: "${sentence}"`,
         model_answer: sentence,
-        rubric: [
-          { points: 1, criterion: 'Names the main idea' },
-          { points: 1, criterion: 'Uses the terms of the material' },
-        ],
+        rubric:
+          points === undefined || points >= 2
+            ? [
+                { points: points === undefined ? 1 : Math.ceil(points / 2), criterion: 'Names the main idea' },
+                { points: points === undefined ? 1 : Math.floor(points / 2), criterion: 'Uses the terms of the material' },
+              ]
+            : [{ points, criterion: 'Names the main idea' }],
       };
     });
     return { exercises };
@@ -113,6 +118,7 @@ export class FakeProvider implements AiProvider {
     this.requests.push(request);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const text = request.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
+    if (text.includes('<plan_exam>')) return { data: schema.parse(fakePlan(text)), usage: this.usage(request) };
     if (text.includes('<write_exercises>')) return { data: schema.parse(this.fakeWrite(text)), usage: this.usage(request) };
     if (text.includes('<exercises_to_check>')) return { data: schema.parse(fakeCheck(text)), usage: this.usage(request) };
     if (text.includes('<student_answer>')) {
@@ -212,4 +218,17 @@ function fakeGrade(text: string, photo: boolean) {
     summary: !readable ? 'Could not read the answer' : full ? 'All points' : 'Some points missing',
     criteria,
   };
+}
+
+/** Plans questions of 5 points (the last one takes the rest), the allowed types in turn. */
+function fakePlan(text: string) {
+  const exam = JSON.parse(/<exam>([\s\S]*?)<\/exam>/.exec(text)?.[1] ?? '{}') as { total_points: number; types: string[] };
+  const topics = JSON.parse(/<topics>([\s\S]*?)<\/topics>/.exec(text)?.[1] ?? '[]') as { id: string }[];
+  const questions = [];
+  for (let left = exam.total_points, i = 0; left > 0; i++) {
+    const points = left < 10 ? left : 5;
+    questions.push({ type: exam.types[i % exam.types.length], points, topic_id: topics[i % Math.max(1, topics.length)]?.id ?? null, focus: `Part ${i + 1}` });
+    left -= points;
+  }
+  return { questions };
 }

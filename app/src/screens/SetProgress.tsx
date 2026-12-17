@@ -4,7 +4,7 @@ import { AlertIcon, CheckIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { retrySet, stopSet } from '../db/exercises.ts';
-import { useCourse, useSet, useTopics } from '../db/hooks.ts';
+import { useCourse, useExam, useSet, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 
@@ -15,12 +15,13 @@ export function SetProgress() {
   const { courseId, setId } = useParams();
   const course = useCourse(courseId);
   const set = useSet(setId);
+  const exam = useExam(setId);
   const topics = useTopics(courseId);
   const server = useServerState();
   const navigate = useNavigate();
   const [note, showNote] = useLaterNote();
 
-  if (course === undefined || set === undefined || topics === undefined) return null;
+  if (course === undefined || set === undefined || topics === undefined || exam === undefined) return null;
   if (course === null || set === null) return <CourseNotFound />;
 
   const topicNames = set.topic_ids.flatMap((id) => topics.find((t) => t.id === id)?.name ?? []);
@@ -29,10 +30,15 @@ export function SetProgress() {
   const back = `/courses/${course.id}`;
   const practise = `/courses/${course.id}/practice?set=${set.id}`;
   const files = set.material_ids.length;
+  const isExam = set.kind === 'exam';
+  const unit = (n: number) => (isExam ? (n === 1 ? 'question' : 'questions') : n === 1 ? 'exercise' : 'exercises');
+  // An exam is planned first; until then its number of questions is not known.
+  const planned = !isExam || set.written > 0 || set.ready > 0 || set.count > 1;
 
-  let title = 'Creating exercises';
-  if (set.status === 'done' && missing <= 0) title = set.count === 1 ? 'The exercise is ready' : `${set.count} exercises are ready`;
-  else if (set.status === 'failed' || set.status === 'stopped') title = missing === 1 ? '1 exercise is missing' : `${missing} exercises are missing`;
+  let title = isExam ? 'Creating a mock exam' : 'Creating exercises';
+  if (set.status === 'done' && missing <= 0) {
+    title = isExam ? `${exam?.title ?? 'The mock exam'} is ready` : set.count === 1 ? 'The exercise is ready' : `${set.count} exercises are ready`;
+  } else if (set.status === 'failed' || set.status === 'stopped') title = `${missing} ${unit(missing)} ${missing === 1 ? 'is' : 'are'} missing`;
 
   function retry() {
     if (server?.status === 'away') return showNote(LATER.createNeedsServer);
@@ -61,7 +67,13 @@ export function SetProgress() {
         <span className="subtitle">{subtitle}</span>
       </div>
       <div className="set-count" role="status">
-        <span className="set-number">{set.ready}</span> of {set.count} ready
+        {planned ? (
+          <>
+            <span className="set-number">{set.ready}</span> of {set.count} {isExam ? unit(set.count) + ' ' : ''}ready
+          </>
+        ) : (
+          <span>Planning the exam…</span>
+        )}
       </div>
       <div className="meter" aria-hidden="true">
         <div className="meter-fill" style={{ width: `${Math.min(100, (set.ready / Math.max(1, set.count)) * 100)}%` }} />
@@ -80,7 +92,7 @@ export function SetProgress() {
               </span>
             </li>
             <li className="looked-row">
-              <span className="looked-name">Writing exercises</span>
+              <span className="looked-name">{isExam ? 'Writing questions' : 'Writing exercises'}</span>
               <span className="looked-mark mono step-count">
                 {Math.min(set.written, set.count)}/{set.count}
               </span>
@@ -108,10 +120,10 @@ export function SetProgress() {
               <p className="problem-title">{set.status === 'stopped' ? 'Stopped' : (set.error ?? 'Creating stopped')}</p>
               <p className="subtitle">
                 {set.ready === 0
-                  ? 'No exercise was finished.'
+                  ? `No ${unit(1)} was finished.`
                   : set.ready === 1
-                    ? 'The finished exercise is saved.'
-                    : `The ${set.ready} finished exercises are saved.`}
+                    ? `The finished ${unit(1)} is saved.`
+                    : `The ${set.ready} finished ${unit(2)} are saved.`}
               </p>
             </div>
           </div>
@@ -119,9 +131,14 @@ export function SetProgress() {
             <button type="button" className="btn btn-primary" aria-describedby="set-note" onClick={retry}>
               Create the missing {missing}
             </button>
-            {set.ready > 0 && (
+            {set.ready > 0 && !isExam && (
               <Link to={practise} className="btn btn-secondary">
                 Practise the {set.ready}
+              </Link>
+            )}
+            {isExam && exam && (
+              <Link to={`/courses/${course.id}/exams/${exam.id}`} className="btn btn-secondary">
+                Take it with {set.ready} {unit(set.ready)}
               </Link>
             )}
             <LaterNote note={note} id="set-note" />
@@ -131,9 +148,15 @@ export function SetProgress() {
 
       {set.status === 'done' && missing <= 0 && (
         <div className="section">
-          <button type="button" className="btn btn-primary" onClick={() => navigate(practise)}>
-            {set.count === 1 ? 'Practise it' : `Practise the ${set.count}`}
-          </button>
+          {isExam ? (
+            <button type="button" className="btn btn-primary" disabled={!exam} onClick={() => navigate(`/courses/${course.id}/exams/${set.id}`)}>
+              Start the exam
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => navigate(practise)}>
+              {set.count === 1 ? 'Practise it' : `Practise the ${set.count}`}
+            </button>
+          )}
           <Link to={back} className="btn btn-secondary">
             Back to the course
           </Link>

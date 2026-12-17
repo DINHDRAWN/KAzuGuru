@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { Course } from '@kazuguru/shared';
+import type { Course, ExerciseType } from '@kazuguru/shared';
 import { DownloadIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { Sheet } from '../components/Sheet.tsx';
@@ -11,8 +11,9 @@ import { BYTES_PER_PAGE, coursePageImages, downloadCourse, downloadState, freeSp
 import { db } from '../db/db.ts';
 import { useServerState } from '../sync/hooks.ts';
 
-/** SPEC, Download for offline: 50 exercises are offered first, mock exams with milestone 6. */
+/** SPEC, Download for offline: the button offers to create 50 exercises and 2 mock exams first. */
 const MORE_EXERCISES = 50;
+const MORE_EXAMS = 2;
 
 /** Download for offline: the size first, then the page images; when it was last done. */
 export function DownloadRow({ course, exercises }: { course: Course; exercises: number }) {
@@ -46,14 +47,9 @@ export function DownloadRow({ course, exercises }: { course: Course; exercises: 
     try {
       if (more) {
         const files = (await db.materials.where('course_id').equals(course.id).toArray()).filter((m) => m.deleted_at === null && m.status === 'ready');
-        await createSet({
-          courseId: course.id,
-          topicIds: [],
-          materialIds: files.map((m) => m.id),
-          types: ['multiple_choice', 'open_text'],
-          difficulty: 'exam',
-          count: MORE_EXERCISES,
-        });
+        const base = { courseId: course.id, topicIds: [], materialIds: files.map((m) => m.id), types: ['multiple_choice', 'open_text'] as ExerciseType[], difficulty: 'exam' as const };
+        await createSet({ ...base, count: MORE_EXERCISES });
+        for (let i = 0; i < MORE_EXAMS; i++) await createSet({ ...base, count: 1, exam: { minutes: 60, points: 40 } });
       }
       await downloadCourse(course.id, (done, total) => setProgress({ done, total }));
     } catch {
@@ -93,7 +89,7 @@ export function DownloadRow({ course, exercises }: { course: Course; exercises: 
       >
         <label className="check-row check-row-inline">
           <input type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} />
-          Create {MORE_EXERCISES} more exercises first
+          Create {MORE_EXERCISES} more exercises and {MORE_EXAMS} mock exams first
         </label>
         <button type="button" className="btn btn-primary" onClick={() => void start()}>
           Download

@@ -1,10 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { Difficulty, ExerciseSetStatus, ExerciseType } from '@kazuguru/shared';
-import { lockChanges, transaction } from '../db/db.ts';
+import { isPool, lockChanges, transaction } from '../db/db.ts';
 import type { JobOutcome, JobRow, WorkContext } from '../materials/process.ts';
 import { serverStamps, serverUpdate } from '../sync/server-write.ts';
-import { checkRequest, checkSchema, writeRequest, writeSchema, type ExerciseToCheck, type PageForExercise } from './prompts.ts';
-import { passesCheck, validateWritten, type CheckedFields } from './validate.ts';
+import type { Db, Tx } from '../db/db.ts';
+import {
+  checkRequest,
+  checkSchema,
+  planRequest,
+  planSchema,
+  writeRequest,
+  writeSchema,
+  type ExerciseToCheck,
+  type PageForExercise,
+  type Slot,
+} from './prompts.ts';
+import { copiesOldExam, passesCheck, validatePlan, validateWritten, type CheckedFields, type PlannedQuestion } from './validate.ts';
 
 /**
  * Creating a set of exercises (E1, E9, E10; SPEC, AI design steps 3 to 7), as a server job that
@@ -16,6 +27,10 @@ interface SetRow {
   id: string;
   user_id: string;
   course_id: string;
+  kind: 'practice' | 'exam';
+  duration_minutes: number | null;
+  total_points: number | null;
+  plan: PlannedQuestion[] | null;
   topic_ids: string[];
   material_ids: string[];
   types: ExerciseType[];
@@ -34,6 +49,8 @@ export const BATCH = 5;
 /** Pages given to one call, in characters. */
 const BATCH_CHARS = 24_000;
 const PAGE_CHARS = 6_000;
+/** Old exams given as examples of style, in characters (M2). */
+const OLD_EXAM_CHARS = 12_000;
 /** Batches per missing exercise before giving up: some exercises fail their checks. */
 const TRIES_PER_BATCH = 3;
 
@@ -58,8 +75,8 @@ export class SetError extends Error {
 
 async function loadSet(ctx: WorkContext, id: string): Promise<SetRow | null> {
   const r = await ctx.db.query<SetRow>(
-    `select id, user_id, course_id, topic_ids, material_ids, types, difficulty, count, from_message_id, stop_at, status,
-            written, checked, deleted_at
+    `select id, user_id, course_id, kind, duration_minutes, total_points, plan, topic_ids, material_ids, types, difficulty, count,
+            from_message_id, stop_at, status, written, checked, deleted_at
        from exercise_sets where id = $1`,
     [id],
   );
@@ -77,8 +94,13 @@ async function readyCount(ctx: WorkContext, setId: string): Promise<number> {
   return r.rows[0]!.n;
 }
 
-/** Step 3: the pages the exercises may come from (only ticked files, rule 3). */
-async function pagesFor(ctx: WorkContext, set: SetRow): Promise<(PageForExercise & { id: string })[]> {
+type SourcePage = PageForExercise & { id: string };
+
+/**
+ * Step 3: the pages the exercises may come from (only ticked files, rule 3), and the pages of
+ * ticked old exams, which show the style of the exam but are never a source (M2).
+ */
+async function pagesFor(ctx: WorkContext, set: SetRow): Promise<{ pages: SourcePage[]; oldExams: SourcePage[] }> {
   if (set.from_message_id) {
     // A8: the pages of the answer's sources.
     const r = await ctx.db.query<{ id: string; file: string; page_number: number; text: string }>(
@@ -92,23 +114,38 @@ async function pagesFor(ctx: WorkContext, set: SetRow): Promise<(PageForExercise
         order by m.name, p.page_number`,
       [set.from_message_id, set.user_id],
     );
-    return r.rows.map((p, i) => ({ ...p, ref: `P${i + 1}` }));
+    return { pages: r.rows.map((p, i) => ({ ...p, ref: `P${i + 1}` })), oldExams: [] };
   }
-  const all = await ctx.db.query<{ id: string; file: string; page_number: number; text: string; topic_ids: string[] }>(
-    `select p.id, m.name as file, p.page_number, p.text, p.topic_ids
+  const all = await ctx.db.query<{ id: string; file: string; page_number: number; text: string; topic_ids: string[]; kind: string }>(
+    `select p.id, m.name as file, p.page_number, p.text, p.topic_ids, m.kind
        from pages p join materials m on m.id = p.material_id
       where p.user_id = $1 and p.course_id = $2 and p.material_id = any($3::uuid[]) and p.deleted_at is null
         and m.deleted_at is null and length(trim(p.text)) > 0
       order by m.name, p.page_number`,
     [set.user_id, set.course_id, set.material_ids],
   );
-  let rows = all.rows;
+  const shape = (p: (typeof all.rows)[number], i: number, prefix: string) => ({
+    id: p.id,
+    file: p.file,
+    page_number: p.page_number,
+    text: p.text.slice(0, PAGE_CHARS),
+    ref: `${prefix}${i + 1}`,
+  });
+  let rows = all.rows.filter((p) => p.kind !== 'old_exam');
   if (set.topic_ids.length) {
     // The pages matched to the chosen topics; if none are matched yet, all pages of the files.
     const onTopic = rows.filter((p) => p.topic_ids.some((t) => set.topic_ids.includes(t)));
     if (onTopic.length) rows = onTopic;
   }
-  return rows.map((p, i) => ({ id: p.id, file: p.file, page_number: p.page_number, text: p.text.slice(0, PAGE_CHARS), ref: `P${i + 1}` }));
+  // Old exams are style only, and only so much of them as fits beside the material.
+  const oldExams: SourcePage[] = [];
+  let chars = 0;
+  for (const p of all.rows.filter((r) => r.kind === 'old_exam')) {
+    if (chars + Math.min(p.text.length, PAGE_CHARS) > OLD_EXAM_CHARS) break;
+    oldExams.push(shape(p, oldExams.length, 'X'));
+    chars += Math.min(p.text.length, PAGE_CHARS);
+  }
+  return { pages: rows.map((p, i) => shape(p, i, 'P')), oldExams };
 }
 
 /**
@@ -153,35 +190,63 @@ function mixed(n: number, seed: string): number[] {
 }
 
 export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutcome> {
-  let set = await loadSet(ctx, job.set_id!);
+  const set = await loadSet(ctx, job.set_id!);
   if (!set) return 'done';
   if (set.stop_at) {
-    await setProgress(ctx, set, { status: 'stopped' });
+    await stopped(ctx, set);
     return 'done';
   }
   const course = await ctx.db.query<{ language: string }>('select language from courses where id = $1 and user_id = $2', [set.course_id, set.user_id]);
+  const language = course.rows[0]?.language ?? 'material';
   const topics = await ctx.db.query<{ id: string; name: string }>(
     `select id, name from topics where course_id = $1 and user_id = $2 and deleted_at is null
        and (cardinality($3::uuid[]) = 0 or id = any($3::uuid[])) order by position`,
     [set.course_id, set.user_id, set.topic_ids],
   );
-  const pages = await pagesFor(ctx, set);
-  if (pages.length === 0) throw new SetError('The ticked files have no pages with text yet.');
-  await setProgress(ctx, set, { status: 'running', files_read: true, error: null });
-
-  const topicIds = topics.rows.map((t) => t.id);
-  let ready = await readyCount(ctx, set.id);
-  if (ready >= set.count) {
-    await setProgress(ctx, set, { status: 'done', ready, error: null });
-    return 'done';
+  const { pages, oldExams } = await pagesFor(ctx, set);
+  if (pages.length === 0) {
+    throw new SetError(oldExams.length ? 'Tick the course material too: old exams show only the style.' : 'The ticked files have no pages with text yet.');
   }
+  await setProgress(ctx, set, { status: 'running', files_read: true, error: null });
+  const topicIds = topics.rows.map((t) => t.id);
+
+  // M1: a mock exam is planned first; its questions follow the plan.
+  if (set.kind === 'exam' && !set.plan) {
+    const answer = await ctx.ai.structured(
+      set.user_id,
+      'mock_exams',
+      planRequest({
+        pages: batchPages(pages, 0, set.id),
+        oldExams,
+        topics: topics.rows,
+        types: set.types,
+        difficulty: set.difficulty,
+        minutes: set.duration_minutes ?? 60,
+        points: set.total_points ?? 40,
+        courseLanguage: language,
+      }),
+      planSchema(set.types, topicIds),
+    );
+    const plan = validatePlan(answer.questions, set.total_points ?? 40, topicIds);
+    if (!plan) throw new SetError('The AI could not plan the exam. Try again, perhaps with more points.');
+    await ctx.db.query('update exercise_sets set plan = $2 where id = $1', [set.id, JSON.stringify(plan)]);
+    await setProgress(ctx, set, { count: plan.length });
+    return 'queued';
+  }
+
+  let ready = await readyCount(ctx, set.id);
+  if (ready >= set.count) return finish(ctx, set, ready);
   // Some exercises fail their checks; after this many batches without enough, the set fails.
   const maxBatches = Math.ceil(set.count / BATCH) * TRIES_PER_BATCH;
   if (job.progress >= maxBatches) throw new SetError(notEnough(ready));
 
   // One batch per run: then other waiting work comes first, and the set continues after it.
   const want = Math.min(BATCH, set.count - ready);
-  const slots = Array.from({ length: want }, (_, i): ExerciseType | 'any' => (set!.types.length ? set!.types[(ready + i) % set!.types.length]! : 'any'));
+  const slots: Slot[] = Array.from({ length: want }, (_, i): Slot => {
+    const planned = set.plan?.[ready + i];
+    if (planned) return { type: planned.type, points: planned.points, topic_id: planned.topic_id, focus: planned.focus };
+    return { type: set.types.length ? set.types[(ready + i) % set.types.length]! : 'any' };
+  });
   // Batches of an earlier run (before Stop or a failure) count too, so a retry reads other pages.
   const given = batchPages(pages, Math.floor(set.written / BATCH), set.id).map((p, i) => ({ ...p, ref: `P${i + 1}` }));
   const refs = given.map((p) => p.ref);
@@ -191,19 +256,28 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
       [set.course_id, set.user_id],
     )
   ).rows.map((e) => e.prompt.split('\n')[0]!);
+  const purpose = set.kind === 'exam' ? 'mock_exams' : 'exercises';
 
   // Step 4: write.
   const result = await ctx.ai.structured(
     set.user_id,
-    'exercises',
-    writeRequest({ pages: given, slots, difficulty: set.difficulty, topics: topics.rows, avoid, courseLanguage: course.rows[0]?.language ?? 'material' }),
+    purpose,
+    writeRequest({ pages: given, slots, difficulty: set.difficulty, topics: topics.rows, avoid, courseLanguage: language, oldExams }),
     writeSchema(refs, topicIds),
   );
-  // Step 5: reject missing fields and unknown pages.
+  // Step 5: reject missing fields and unknown pages; for an exam, also other points than planned
+  // and questions copied from an old exam (M2).
+  const oldTexts = oldExams.map((p) => p.text);
   const valid = result.exercises
     .slice(0, want)
-    .map((w) => validateWritten(w, { refs, topicIds, types: set!.types.length ? set!.types : null }))
-    .filter((v): v is CheckedFields => !('rejected' in v));
+    .map((w, i) => {
+      const checked = validateWritten(w, { refs, topicIds, types: set.types.length ? set.types : null });
+      if ('rejected' in checked) return null;
+      if (slots[i]!.points !== undefined && checked.points !== slots[i]!.points) return null;
+      if (copiesOldExam(checked.prompt, oldTexts)) return null;
+      return checked;
+    })
+    .filter((v): v is CheckedFields => v !== null);
   const written = set.written + Math.min(result.exercises.length, want);
   await setProgress(ctx, set, { written });
 
@@ -217,9 +291,10 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
       model_answer: 'answer' in e.solution ? e.solution.answer : null,
       rubric: e.type === 'open_text' || e.type === 'code' ? e.rubric : null,
     }));
-    const check = await ctx.ai.structured(set.user_id, 'exercises', checkRequest(given, toCheck), checkSchema(toCheck.map((e) => e.id)));
+    const check = await ctx.ai.structured(set.user_id, purpose, checkRequest(given, toCheck), checkSchema(toCheck.map((e) => e.id)));
     const passed = valid.filter((e, i) => passesCheck(e, check.results.find((r) => r.id === `E${i + 1}`)));
-    const keep = passed.slice(0, set.count - ready);
+    // An exam keeps the planned order: only questions from the next open place onward count.
+    const keep = set.kind === 'exam' ? inPlanOrder(passed, slots) : passed.slice(0, set.count - ready);
     await saveExercises(ctx, set, keep, given);
     ready += keep.length;
     await setProgress(ctx, set, { checked: set.checked + valid.length, ready });
@@ -229,16 +304,80 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
     if (job.progress + 1 >= maxBatches) throw new SetError(notEnough(ready));
     return 'queued';
   }
+  return finish(ctx, set, ready);
+}
+
+/** The questions of an exam batch that continue the plan without a gap. */
+function inPlanOrder(passed: CheckedFields[], slots: Slot[]): CheckedFields[] {
+  const keep: CheckedFields[] = [];
+  for (const slot of slots) {
+    const next = passed.find((e) => !keep.includes(e) && e.type === slot.type && e.points === slot.points);
+    if (!next) break;
+    keep.push(next);
+  }
+  return keep;
+}
+
+async function finish(ctx: WorkContext, set: SetRow, ready: number): Promise<JobOutcome> {
   await setProgress(ctx, set, { status: 'done', ready, error: null });
+  if (set.kind === 'exam') {
+    await finishExam(ctx.db, set.id);
+    ctx.notify(set.user_id);
+  }
   return 'done';
 }
 
-async function saveExercises(
-  ctx: WorkContext,
-  set: SetRow,
-  exercises: CheckedFields[],
-  pages: (PageForExercise & { id: string })[],
-): Promise<void> {
+async function stopped(ctx: WorkContext, set: SetRow): Promise<void> {
+  await setProgress(ctx, set, { status: 'stopped' });
+  if (set.kind === 'exam') await finishExam(ctx.db, set.id);
+}
+
+const EXAM_FIELDS = ['created_at', 'course_id', 'set_id', 'title', 'duration_minutes', 'total_points', 'exercise_ids'];
+
+/** M1: the mock exam of a finished or stopped set, with the questions it has. */
+export async function finishExam(db: Db | Tx, setId: string): Promise<void> {
+  const r = await db.query<{ user_id: string; course_id: string; kind: string; duration_minutes: number | null }>(
+    'select user_id, course_id, kind, duration_minutes from exercise_sets where id = $1',
+    [setId],
+  );
+  const set = r.rows[0];
+  if (!set || set.kind !== 'exam') return;
+  const exercises = await db.query<{ id: string; points: number }>(
+    'select id, points from exercises where set_id = $1 and deleted_at is null order by created_at, id',
+    [setId],
+  );
+  if (exercises.rowCount === 0) return;
+  const run = async (tx: Tx) => {
+    await lockChanges(tx);
+    const others = await tx.query<{ n: number }>('select count(*)::int as n from exams where course_id = $1 and user_id = $2 and id <> $3', [
+      set.course_id,
+      set.user_id,
+      setId,
+    ]);
+    const now = new Date().toISOString();
+    await tx.query(
+      `insert into exams (id, user_id, course_id, set_id, title, duration_minutes, total_points, exercise_ids, created_at, updated_at, field_times)
+       values ($1, $2, $3, $1, $4, $5, $6, $7, $8, $8, $9)
+       on conflict (id) do update set exercise_ids = excluded.exercise_ids, total_points = excluded.total_points,
+         updated_at = excluded.updated_at, field_times = excluded.field_times, seq = nextval('change_seq')`,
+      [
+        setId,
+        set.user_id,
+        set.course_id,
+        `Mock exam ${others.rows[0]!.n + 1}`,
+        set.duration_minutes ?? 60,
+        exercises.rows.reduce((sum, e) => sum + e.points, 0),
+        exercises.rows.map((e) => e.id),
+        now,
+        serverStamps(EXAM_FIELDS, now),
+      ],
+    );
+  };
+  if (isPool(db)) await transaction(db, run);
+  else await run(db);
+}
+
+async function saveExercises(ctx: WorkContext, set: SetRow, exercises: CheckedFields[], pages: SourcePage[]): Promise<void> {
   if (exercises.length === 0) return;
   await transaction(ctx.db, async (tx) => {
     await lockChanges(tx);

@@ -3,7 +3,7 @@
  * types, so this file (and zod) stays out of the app.
  */
 import { z } from 'zod';
-import { ANSWER_MAX_LENGTH, DEVICE_EVENTS, MAX_SET_SIZE, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
+import { ANSWER_MAX_LENGTH, DEVICE_EVENTS, EXAM_MINUTES, EXAM_POINTS, MAX_SET_SIZE, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
 import {
   COURSE_LANGUAGES,
   DEVICE_KINDS,
@@ -18,6 +18,13 @@ import { isDateOnly, MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH } from './validation.t
 const iso = z.iso.datetime({ offset: true });
 const name = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 const dateOnly = z.string().refine(isDateOnly, 'Not a date');
+
+const attemptAnswer = z.union([
+  z.object({ choice: z.number().int().min(0).max(20) }).strict(),
+  z.object({ value: z.number().finite().nullable(), working: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+  z.object({ text: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+  z.object({ code: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+]);
 
 /** For each table: the fields a device may set, and their checks. */
 export const WRITABLE_FIELDS = {
@@ -90,6 +97,9 @@ export const WRITABLE_FIELDS = {
     .object({
       created_at: iso,
       course_id: z.uuid(),
+      kind: z.enum(['practice', 'exam']),
+      duration_minutes: z.number().int().min(EXAM_MINUTES.min).max(EXAM_MINUTES.max).nullable(),
+      total_points: z.number().int().min(EXAM_POINTS.min).max(EXAM_POINTS.max).nullable(),
       topic_ids: z.array(z.uuid()).max(200),
       material_ids: z.array(z.uuid()).min(1).max(200),
       types: z.array(z.enum(EXERCISE_TYPES)).max(EXERCISE_TYPES.length),
@@ -104,18 +114,28 @@ export const WRITABLE_FIELDS = {
     .strict(),
   // A device only reports an exercise as wrong (E7).
   exercises: z.object({ status: z.literal('reported') }).partial().strict(),
+  // Mock exams are made by the server; a device changes nothing in them.
+  exams: z.object({}).strict(),
+  exam_runs: z
+    .object({
+      created_at: iso,
+      exam_id: z.uuid(),
+      course_id: z.uuid(),
+      started_at: iso,
+      draft_answers: z
+        .object({ answers: z.record(z.uuid(), attemptAnswer), marked: z.array(z.uuid()).max(MAX_SET_SIZE) })
+        .strict(),
+      handed_in_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
   attempts: z
     .object({
       created_at: iso,
       exercise_id: z.uuid(),
       course_id: z.uuid(),
       exam_run_id: z.uuid().nullable(),
-      answer: z.union([
-        z.object({ choice: z.number().int().min(0).max(20) }).strict(),
-        z.object({ value: z.number().finite().nullable(), working: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
-        z.object({ text: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
-        z.object({ code: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
-      ]),
+      answer: attemptAnswer,
       has_photo: z.boolean(),
       self_score: z.number().min(0).max(1000).nullable(),
       override_score: z.number().min(0).max(1000).nullable(),
@@ -128,7 +148,7 @@ export const WRITABLE_FIELDS = {
 
 export const outboxEntrySchema = z.object({
   change_id: z.uuid(),
-  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages', 'exercise_sets', 'exercises', 'attempts']),
+  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages', 'exercise_sets', 'exercises', 'attempts', 'exams', 'exam_runs']),
   record_id: z.uuid(),
   op: z.enum(['create', 'update']),
   fields: z.record(z.string(), z.unknown()),

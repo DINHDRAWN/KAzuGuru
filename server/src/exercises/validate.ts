@@ -104,3 +104,49 @@ export function gradeFeedback(grade: GradeFromAi, rubric: RubricItem[], answerTe
   };
   return { score: grade.readable ? criteria.reduce((sum, c) => sum + c.points, 0) : null, feedback };
 }
+
+/** Words of a text, for comparing wording. */
+function words(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/** Sequences of this many words in a row count as copied. */
+const COPY_WORDS = 8;
+
+/** M2: whether a task repeats a passage of an old exam word for word (eight words or more in a row). */
+export function copiesOldExam(task: string, oldExamTexts: string[]): boolean {
+  const old = new Set<string>();
+  for (const text of oldExamTexts) {
+    const w = words(text);
+    for (let i = 0; i + COPY_WORDS <= w.length; i++) old.add(w.slice(i, i + COPY_WORDS).join(' '));
+  }
+  if (old.size === 0) return false;
+  const w = words(task);
+  for (let i = 0; i + COPY_WORDS <= w.length; i++) if (old.has(w.slice(i, i + COPY_WORDS).join(' '))) return true;
+  return false;
+}
+
+export interface PlannedQuestion {
+  type: ExerciseType;
+  points: number;
+  topic_id: string | null;
+  focus: string;
+}
+
+const MAX_QUESTIONS = 30;
+
+/**
+ * M1: a usable plan. Points are whole and at least 1; their sum is made to match the total by
+ * changing the largest question, if the plan is off a little.
+ */
+export function validatePlan(questions: PlannedQuestion[], total: number, topicIds: string[]): PlannedQuestion[] | null {
+  const plan = questions
+    .slice(0, MAX_QUESTIONS)
+    .map((q) => ({ ...q, points: Math.max(1, Math.round(q.points)), topic_id: q.topic_id && topicIds.includes(q.topic_id) ? q.topic_id : null, focus: q.focus.trim().slice(0, 200) }));
+  if (plan.length === 0) return null;
+  const diff = total - plan.reduce((sum, q) => sum + q.points, 0);
+  const largest = plan.reduce((best, q, i) => (q.points > plan[best]!.points ? i : best), 0);
+  if (plan[largest]!.points + diff < 1) return null;
+  plan[largest]!.points += diff;
+  return plan;
+}

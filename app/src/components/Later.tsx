@@ -23,7 +23,6 @@ export function LaterNote({ note, id }: { note: string; id?: string }) {
 }
 
 export const LATER = {
-  mockExam: 'Mock exams are not available yet.',
   practise: 'No exercises yet. Tap Create to make some from your files.',
   downloadNeedsServer: 'Downloading needs a connection to your mini PC. Try again when you are online.',
   /** SPEC, Offline use: a button that needs internet explains why it is not available. */

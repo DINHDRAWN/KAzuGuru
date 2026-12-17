@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { MAX_SET_SIZE, ValidationError, type Difficulty, type ExerciseType } from '@kazuguru/shared';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { EXAM_MINUTES, EXAM_POINTS, MAX_SET_SIZE, ValidationError, type Difficulty, type ExerciseType } from '@kazuguru/shared';
 import { CloseIcon } from '../components/Icons.tsx';
-import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
+import { LATER } from '../components/Later.tsx';
 import { useCourse, useMaterials, useTopics } from '../db/hooks.ts';
 import { createSet } from '../db/exercises.ts';
 import { useServerState } from '../sync/hooks.ts';
@@ -30,12 +30,15 @@ export function Create() {
   const materials = useMaterials(courseId);
   const server = useServerState();
   const navigate = useNavigate();
-  const [note, showNote] = useLaterNote();
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [fileIds, setFileIds] = useState<string[] | null>(null);
   const [types, setTypes] = useState<ExerciseType[]>(['multiple_choice', 'open_text']);
   const [difficulty, setDifficulty] = useState<Difficulty>('exam');
   const [count, setCount] = useState(10);
+  const [params, setParams] = useSearchParams();
+  const exam = params.get('mode') === 'exam';
+  const [minutes, setMinutes] = useState(60);
+  const [points, setPoints] = useState(40);
   const [problem, setProblem] = useState('');
   const problemId = useId();
 
@@ -50,7 +53,15 @@ export function Create() {
     // SPEC, Offline use: creating needs the server; the button explains why.
     if (server?.status === 'away') return setProblem(LATER.createNeedsServer);
     try {
-      const id = await createSet({ courseId: course!.id, topicIds, materialIds: ticked, types, difficulty, count });
+      const id = await createSet({
+        courseId: course!.id,
+        topicIds,
+        materialIds: ticked,
+        types,
+        difficulty,
+        count,
+        exam: exam ? { minutes, points } : null,
+      });
       navigate(`/courses/${course!.id}/sets/${id}`, { replace: true });
     } catch (error) {
       if (error instanceof ValidationError) return setProblem(error.message);
@@ -68,14 +79,13 @@ export function Create() {
       </header>
       <main className="screen-main create-main">
         <div className="segmented" role="group" aria-label="What to create">
-          <button type="button" aria-pressed="true">
+          <button type="button" aria-pressed={!exam} onClick={() => setParams({}, { replace: true })}>
             Exercises
           </button>
-          <button type="button" aria-pressed="false" aria-describedby="create-note" onClick={() => showNote(LATER.mockExam)}>
+          <button type="button" aria-pressed={exam} onClick={() => setParams({ mode: 'exam' }, { replace: true })}>
             Mock exam
           </button>
         </div>
-        <LaterNote note={note} id="create-note" />
 
         {ready.length === 0 ? (
           <div className="empty-card">Exercises are made from your files. Add material to this course first; it can be used once it is ready.</div>
@@ -103,12 +113,15 @@ export function Create() {
                 <h2 id="create-files" className="create-heading">
                   Material
                 </h2>
-                <p className="section-note">The AI reads only what you tick.</p>
+                <p className="section-note">
+                  The AI reads only what you tick.{exam && ready.some((m) => m.kind === 'old_exam') && ' Old exams show the style of the exam; questions are never copied from them.'}
+                </p>
               </div>
               <div className="chips">
                 {ready.map((m) => (
                   <Chip key={m.id} pressed={ticked.includes(m.id)} onClick={() => setFileIds(toggle(ticked, m.id))}>
                     {m.name.replace(/\.[a-z0-9]+$/i, '')}
+                    {m.kind === 'old_exam' && <span className="chip-note"> (old exam)</span>}
                   </Chip>
                 ))}
               </div>
@@ -137,20 +150,14 @@ export function Create() {
                 ))}
               </div>
             </section>
-            <div className="count-row">
-              <span className="create-heading" id="create-count">
-                Number of exercises
-              </span>
-              <div className="stepper" role="group" aria-labelledby="create-count">
-                <button type="button" aria-label="Fewer" disabled={count <= 1} onClick={() => setCount(Math.max(1, count - 1))}>
-                  −
-                </button>
-                <output aria-live="polite">{count}</output>
-                <button type="button" aria-label="More" disabled={count >= MAX_SET_SIZE} onClick={() => setCount(Math.min(MAX_SET_SIZE, count + 1))}>
-                  +
-                </button>
-              </div>
-            </div>
+            {exam ? (
+              <>
+                <Stepper label="Minutes" value={minutes} min={EXAM_MINUTES.min} max={EXAM_MINUTES.max} step={5} onChange={setMinutes} />
+                <Stepper label="Total points" value={points} min={EXAM_POINTS.min} max={EXAM_POINTS.max} step={5} onChange={setPoints} />
+              </>
+            ) : (
+              <Stepper label="Number of exercises" value={count} min={1} max={MAX_SET_SIZE} step={1} onChange={setCount} less="Fewer" more="More" />
+            )}
           </>
         )}
       </main>
@@ -158,13 +165,43 @@ export function Create() {
         <footer className="screen-footer create-footer">
           <p className="note">Every question is checked before you see it.</p>
           <button type="button" className="btn btn-primary" aria-describedby={problemId} onClick={() => void create()}>
-            Create {count} {count === 1 ? 'exercise' : 'exercises'}
+            {exam ? `Create a ${minutes}-minute mock exam` : `Create ${count} ${count === 1 ? 'exercise' : 'exercises'}`}
           </button>
           <p id={problemId} className="note error-text" role="status">
             {problem}
           </p>
         </footer>
       )}
+    </div>
+  );
+}
+
+function Stepper(props: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; less?: string; more?: string }) {
+  const id = useId();
+  return (
+    <div className="count-row">
+      <span className="create-heading" id={id}>
+        {props.label}
+      </span>
+      <div className="stepper" role="group" aria-labelledby={id}>
+        <button
+          type="button"
+          aria-label={props.less ?? `Less ${props.label.toLowerCase()}`}
+          disabled={props.value <= props.min}
+          onClick={() => props.onChange(Math.max(props.min, props.value - props.step))}
+        >
+          −
+        </button>
+        <output aria-live="polite">{props.value}</output>
+        <button
+          type="button"
+          aria-label={props.more ?? `More ${props.label.toLowerCase()}`}
+          disabled={props.value >= props.max}
+          onClick={() => props.onChange(Math.min(props.max, props.value + props.step))}
+        >
+          +
+        </button>
+      </div>
     </div>
   );
 }

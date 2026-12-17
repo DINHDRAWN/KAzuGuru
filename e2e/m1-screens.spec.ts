@@ -223,12 +223,11 @@ test('buttons explain why they cannot be used yet', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Add material', level: 1 })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ethics notes') });
   await page.getByRole('button', { name: 'Add to course' }).click();
-  // Without exercises, Practise says how to get some; mock exams come later.
+  // Without exercises, Practise says how to get some.
   await page.getByRole('button', { name: 'Practise', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Practise', exact: true })).toHaveAccessibleDescription(/No exercises yet/);
   await page.getByRole('button', { name: 'Mock exams' }).click();
-  await page.getByRole('button', { name: 'Create mock exam' }).click();
-  await expect(page.getByRole('button', { name: 'Create mock exam' })).toHaveAccessibleDescription(/Mock exams are not available yet/);
+  await expect(page.getByRole('link', { name: 'Create mock exam' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ask', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible();
 });

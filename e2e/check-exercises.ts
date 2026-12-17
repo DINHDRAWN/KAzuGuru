@@ -144,6 +144,7 @@ async function main() {
       await push('exercise_sets', setId, 'create', {
         created_at: now(),
         course_id: courseId,
+        kind: 'practice',
         topic_ids: [],
         material_ids: ids,
         types: course.types,

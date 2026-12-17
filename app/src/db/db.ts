@@ -7,6 +7,8 @@ import {
   type AiBudget,
   type FieldTimes,
   type Attempt,
+  type Exam,
+  type ExamRun,
   type Exercise,
   type ExerciseSet,
   type Material,
@@ -52,9 +54,11 @@ export const STAMPED_FIELDS = {
   pages: [],
   ai_budgets: ['limit_eur'],
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'saved', 'deleted_at'],
-  exercise_sets: ['created_at', 'course_id', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at', 'retry_at', 'deleted_at'],
+  exercise_sets: ['created_at', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at', 'retry_at', 'deleted_at'],
   exercises: ['status'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'self_score', 'override_score', 'grading_status', 'max_points'],
+  exams: [],
+  exam_runs: ['created_at', 'exam_id', 'course_id', 'started_at', 'draft_answers', 'handed_in_at'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
@@ -76,6 +80,8 @@ export class KazuguruDb extends Dexie {
   exercises!: EntityTable<Exercise, 'id'>;
   attempts!: EntityTable<Attempt, 'id'>;
   photos!: EntityTable<PhotoRow, 'id'>;
+  exams!: EntityTable<Exam, 'id'>;
+  exam_runs!: EntityTable<ExamRun, 'id'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -120,6 +126,11 @@ export class KazuguruDb extends Dexie {
       exercises: 'id, course_id, set_id',
       attempts: 'id, exercise_id, course_id',
       photos: 'id',
+    });
+    // Milestone 6: mock exams and their sittings.
+    this.version(6).stores({
+      exams: 'id, course_id',
+      exam_runs: 'id, exam_id, course_id',
     });
   }
 }

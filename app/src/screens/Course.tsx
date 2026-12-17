@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import type { Course as CourseRecord, Material, Topic } from '@kazuguru/shared';
+import { examResult, timeLeftMs, type Course as CourseRecord, type Material, type Topic } from '@kazuguru/shared';
 import { ChatIcon, CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { useCourse, useMaterials, useOpenSets, usePracticeExercises, useTopics, useUploads } from '../db/hooks.ts';
+import { useCourse, useExams, useMaterials, useOpenSets, usePracticeExercises, useTopics, useUploads } from '../db/hooks.ts';
+import { examExercises, listRuns, runAttempts } from '../db/exams.ts';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { DownloadRow } from './Download.tsx';
 import { endSession, unfinishedSession } from '../lib/practiceSession.ts';
 import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
@@ -152,7 +154,7 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
               type="button"
               className="btn btn-primary btn-two-lines"
               onClick={() =>
-                navigate(`/courses/${course.id}/practice?${unfinished.setId ? `set=${unfinished.setId}&` : ''}n=${unfinished.next}`)
+                navigate(`/courses/${course.id}/practice?${unfinished.query}${unfinished.next}`)
               }
             >
               Continue practice
@@ -254,14 +256,7 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
 
       {tab === 'material' && <MaterialTab course={course} topics={topics} materials={materials} />}
 
-      {tab === 'exams' && (
-        <div className="section">
-          <div className="empty-card">Your mock exams appear here.</div>
-          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.mockExam)}>
-            Create mock exam
-          </button>
-        </div>
-      )}
+      {tab === 'exams' && <ExamsTab courseId={course.id} />}
     </>
   );
 }
@@ -348,6 +343,51 @@ function MaterialTab({ course, topics, materials }: { course: CourseRecord; topi
           Delete
         </button>
       </Sheet>
+    </div>
+  );
+}
+
+/** The mock exams of a course, with how far each one is (M1). */
+function ExamsTab({ courseId }: { courseId: string }) {
+  const exams = useExams(courseId);
+  const state = useLiveQuery(async () => {
+    const result = new Map<string, string>();
+    for (const exam of exams ?? []) {
+      const runs = await listRuns(exam.id);
+      const running = runs.find((r) => r.handed_in_at === null);
+      if (running) {
+        const left = Math.ceil(timeLeftMs(running, exam) / 60_000);
+        result.set(exam.id, `In progress, ${left} ${left === 1 ? 'minute' : 'minutes'} left`);
+      } else if (runs[0]) {
+        const r = examResult(await examExercises(exam), await runAttempts(runs[0].id));
+        result.set(exam.id, `Last result: ${r.points} of ${r.max} points${r.open > 0 ? ', some still open' : ''}`);
+      } else result.set(exam.id, 'Not taken yet');
+    }
+    return result;
+  }, [exams]);
+  if (!exams) return null;
+  return (
+    <div className="section">
+      {exams.length === 0 ? (
+        <div className="empty-card">Your mock exams appear here.</div>
+      ) : (
+        <ul className="card plain-list" aria-label="Mock exams">
+          {exams.map((exam) => (
+            <li key={exam.id} className="row">
+              <Link to={`/courses/${courseId}/exams/${exam.id}`} className="row-link row-main">
+                <span className="row-title-small">{exam.title}</span>
+                <span className="row-detail">
+                  {exam.exercise_ids.length} questions · {exam.duration_minutes} minutes · {exam.total_points} points
+                </span>
+                <span className="row-detail">{state?.get(exam.id) ?? ''}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to={`/courses/${courseId}/create?mode=exam`} className="btn btn-secondary">
+        Create mock exam
+      </Link>
     </div>
   );
 }

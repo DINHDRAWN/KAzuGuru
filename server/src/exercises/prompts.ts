@@ -16,7 +16,7 @@ const MATERIAL_RULE =
 
 export function escapeTags(text: string): string {
   return text.replace(
-    /<\/?(page|pages|material|slots|topics|avoid|exercise|exercises_to_check|student_answer|write_exercises|solution|rubric)\b/gi,
+    /<\/?(page|pages|material|slots|topics|avoid|exercise|exercises_to_check|student_answer|write_exercises|solution|rubric|old_exams|old_exam_page|plan_exam|exam)\b/gi,
     (tag) => tag.replace('<', '‹'),
   );
 }
@@ -62,17 +62,40 @@ export function languageRule(courseLanguage: string): string {
 }
 
 /** Step 4: the AI writes exercises in a fixed form, using only the given pages. */
+/** One exercise to write: its type, and for a mock exam its points and what it should cover. */
+export interface Slot {
+  type: ExerciseType | 'any';
+  points?: number;
+  topic_id?: string | null;
+  focus?: string;
+}
+
+/** Old exams show the structure and style of the real exam; they are never a source (M2). */
+function oldExamBlock(pages: PageForExercise[]): string {
+  if (pages.length === 0) return '';
+  const text = pages.map((p) => `<old_exam_page file="${escapeTags(p.file).replace(/"/g, "'")}" number="${p.page_number}">\n${escapeTags(p.text)}\n</old_exam_page>`);
+  return `<old_exams>\n${text.join('\n')}\n</old_exams>\n\n`;
+}
+
+const OLD_EXAM_RULE =
+  'Pages inside <old_exams> are old exams of this course. Follow their structure and style (kinds of tasks, ' +
+  'wording, how points are given) but never copy or closely rephrase their questions, and never use them as a ' +
+  'source: every exercise comes from the pages inside <material>. ';
+
 export function writeRequest(input: {
   pages: PageForExercise[];
-  slots: (ExerciseType | 'any')[];
+  slots: Slot[];
   difficulty: Difficulty;
   topics: { id: string; name: string }[];
   avoid: string[];
   courseLanguage: string;
+  oldExams?: PageForExercise[];
 }): AiRequest {
-  const types = [...new Set(input.slots.flatMap((s) => (s === 'any' ? [...EXERCISE_TYPES] : [s])))];
+  const types = [...new Set(input.slots.flatMap((s) => (s.type === 'any' ? [...EXERCISE_TYPES] : [s.type])))];
   const topicList = input.topics.length ? `<topics>${escapeTags(JSON.stringify(input.topics))}</topics>\n\n` : '';
   const avoid = input.avoid.length ? `<avoid>${escapeTags(JSON.stringify(input.avoid))}</avoid>\n\n` : '';
+  const oldExams = input.oldExams ?? [];
+  const exam = input.slots.some((s) => s.points !== undefined);
   return {
     role: 'main',
     maxTokens: 12_000,
@@ -85,6 +108,11 @@ export function writeRequest(input: {
       'given pages are only about such things, use those parts of them that teach the subject. ' +
       `Write exactly ${input.slots.length} exercises, with the types listed in <slots>, in that order ("any": choose ` +
       'the type that fits the material best). ' +
+      (exam
+        ? 'These are the questions of a mock exam: each slot also gives its points, which its rubric must add up to ' +
+          'exactly, and its topic and focus, which it should cover. '
+        : '') +
+      (oldExams.length ? OLD_EXAM_RULE : '') +
       'Give each a short title (one line) and the task. Each task must make sense on its own, because the student may ' +
       'not have that page in front of them: if it refers to a scenario, case, claim, quote, example or study from the ' +
       'material, give its relevant content in the task, briefly (for a scenario, a summary of a few sentences). ' +
@@ -100,7 +128,9 @@ export function writeRequest(input: {
     content: [
       {
         type: 'text',
-        text: `<write_exercises>\n<material>\n${pageBlock(input.pages)}\n</material>\n\n${topicList}${avoid}<slots>${JSON.stringify(input.slots)}</slots>\n</write_exercises>`,
+        text:
+          `<write_exercises>\n<material>\n${pageBlock(input.pages)}\n</material>\n\n${oldExamBlock(oldExams)}${topicList}${avoid}` +
+          `<slots>${escapeTags(JSON.stringify(input.slots))}</slots>\n</write_exercises>`,
       },
     ],
   };
@@ -131,6 +161,59 @@ export function writeSchema(refs: string[], topicIds: string[]) {
 }
 
 export type WrittenExercise = z.infer<ReturnType<typeof writeSchema>>['exercises'][number];
+
+/** M1, M2: the plan of a mock exam, its questions by type, points, topic and focus. */
+export function planRequest(input: {
+  pages: PageForExercise[];
+  oldExams: PageForExercise[];
+  topics: { id: string; name: string }[];
+  types: ExerciseType[];
+  difficulty: Difficulty;
+  minutes: number;
+  points: number;
+  courseLanguage: string;
+}): AiRequest {
+  const topicList = input.topics.length ? `<topics>${escapeTags(JSON.stringify(input.topics))}</topics>\n\n` : '';
+  const exam = { minutes: input.minutes, total_points: input.points, types: input.types.length ? input.types : [...EXERCISE_TYPES] };
+  return {
+    role: 'main',
+    maxTokens: 4000,
+    system:
+      'You plan a mock exam for a student, from the pages of their course material that are given. Plan its questions: ' +
+      'for each, its type, its points, the student\'s topic it covers (an id from <topics>, or null) and its focus, ' +
+      'in a few words. The points must add up to exactly the total in <exam>, the questions must fit into its ' +
+      'minutes, and only the types in <exam> may be used. Spread the questions over the material and the topics. ' +
+      (input.oldExams.length
+        ? 'Follow the structure of the old exams in <old_exams>: their number and kinds of questions and how points are ' +
+          'spread, scaled to this exam. Never plan to repeat their questions. '
+        : 'Plan it like a typical university exam: more points for questions that need more work. ') +
+      `Difficulty: ${DIFFICULTY_RULES[input.difficulty]} ` +
+      `${languageRule(input.courseLanguage)} ` +
+      MATERIAL_RULE,
+    content: [
+      {
+        type: 'text',
+        text:
+          `<plan_exam>\n<exam>${JSON.stringify(exam)}</exam>\n\n<material>\n${pageBlock(input.pages)}\n</material>\n\n` +
+          `${oldExamBlock(input.oldExams)}${topicList}</plan_exam>`,
+      },
+    ],
+  };
+}
+
+export function planSchema(types: ExerciseType[], topicIds: string[]) {
+  const topic = topicIds.length ? z.enum(topicIds as [string, ...string[]]).nullable() : z.null();
+  return z.object({
+    questions: z.array(
+      z.object({
+        type: z.enum((types.length ? types : [...EXERCISE_TYPES]) as [ExerciseType, ...ExerciseType[]]),
+        points: z.number().int(),
+        topic_id: topic,
+        focus: z.string(),
+      }),
+    ),
+  });
+}
 
 /** An exercise as the checker sees it: multiple choice and numeric ones without their solution. */
 export interface ExerciseToCheck {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   countingScore,
@@ -15,6 +15,7 @@ import { answerExercise, practiceOrder, selfGrade } from '../db/exercises.ts';
 import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
+import { CameraIcon, CodeEditor, PhotoPreview } from '../components/AnswerEditor.tsx';
 import { endSession, loadSession, saveSession, sessionKey, type PracticeSession as Session } from '../lib/practiceSession.ts';
 
 const LETTERS = 'ABCDEF';
@@ -27,15 +28,18 @@ export function Practice() {
   const { courseId } = useParams();
   const [params, setParams] = useSearchParams();
   const setId = params.get('set');
+  // "Practise weak topics" after a mock exam: only these topics ("none": the whole course).
+  const topics = params.get('topics');
+  const topicIds = topics ? topics.split(',') : null;
   const n = Math.max(1, Number(params.get('n')) || 1);
   const course = useCourse(courseId);
   const navigate = useNavigate();
-  const key = sessionKey(courseId ?? '', setId);
+  const key = sessionKey(courseId ?? '', setId ?? (topics ? `topics-${topics}` : null));
   const [session, setSession] = useState<Session | null>(() => loadSession(key));
 
   useEffect(() => {
     if (session || !courseId) return;
-    void practiceOrder(courseId, setId).then((ids) => {
+    void practiceOrder(courseId, setId, topicIds).then((ids) => {
       const next = { ids, attempts: {} };
       saveSession(key, next);
       setSession(next);
@@ -122,7 +126,7 @@ function PracticeFrame(props: { close: string; progress: number; label: string; 
   );
 }
 
-function ExerciseHead({ exercise }: { exercise: Exercise }) {
+export function ExerciseHead({ exercise }: { exercise: Exercise }) {
   const topics = useTopics(exercise.course_id);
   const topic = topics?.find((t) => t.id === exercise.topic_id)?.name ?? 'Whole course';
   return (
@@ -245,96 +249,6 @@ function Question({ exercise, onAnswered }: { exercise: Exercise; onAnswered: (a
   );
 }
 
-const CameraIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-    <circle cx="12" cy="13" r="3.5" />
-  </svg>
-);
-
-function PhotoPreview({ photo, onRemove }: { photo: Blob; onRemove?: () => void }) {
-  const url = useMemo(() => URL.createObjectURL(photo), [photo]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return (
-    <div className="photo-preview">
-      <img src={url} alt="Photo of your handwritten answer" />
-      {onRemove && (
-        <button type="button" className="btn btn-text" onClick={onRemove}>
-          Remove photo
-        </button>
-      )}
-    </div>
-  );
-}
-
-const KEYS: [string, string][] = [
-  ['Tab', '    '],
-  ['(', '('],
-  [')', ')'],
-  ['[', '['],
-  [']', ']'],
-  [':', ':'],
-  ['=', '='],
-];
-
-/** Code with line numbers and a row of keys that are hard to reach on a phone (DESIGN.md). */
-function CodeEditor(props: { value: string; onChange: (v: string) => void; label: string }) {
-  const area = useRef<HTMLTextAreaElement>(null);
-  const id = useId();
-  const lines = Math.max(8, props.value.split('\n').length);
-
-  function insert(text: string) {
-    const el = area.current;
-    if (!el) return;
-    const { selectionStart: start, selectionEnd: end } = el;
-    const next = props.value.slice(0, start) + text + props.value.slice(end);
-    props.onChange(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + text.length, start + text.length);
-    });
-  }
-
-  return (
-    <div className="field field-grow">
-      <label htmlFor={id} className="field-label">
-        {props.label}
-      </label>
-      <div className="code-editor">
-        <div className="code-lines" aria-hidden="true">
-          {Array.from({ length: lines }, (_, i) => (
-            <span key={i}>{i + 1}</span>
-          ))}
-        </div>
-        <textarea
-          id={id}
-          ref={area}
-          className="code-input"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          rows={lines}
-          value={props.value}
-          onChange={(e) => props.onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Tab' && !e.shiftKey) {
-              e.preventDefault();
-              insert('    ');
-            }
-          }}
-        />
-      </div>
-      <div className="key-row" role="group" aria-label="Insert characters">
-        {KEYS.map(([label, text]) => (
-          <button key={label} type="button" className="key" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(text)}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Result(props: { exercise: Exercise; attemptId: string; onNext: () => void; last: boolean }) {
   const { exercise } = props;
   const attempt = useAttempt(props.attemptId);
@@ -417,7 +331,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
   );
 }
 
-function ChoiceResult({ exercise, attempt }: { exercise: Exercise; attempt: Attempt }) {
+export function ChoiceResult({ exercise, attempt }: { exercise: Exercise; attempt: Attempt }) {
   const correct = (exercise.solution as MultipleChoiceSolution).correct;
   const chosen = 'choice' in attempt.answer ? attempt.answer.choice : -1;
   return (
@@ -442,7 +356,7 @@ function ChoiceResult({ exercise, attempt }: { exercise: Exercise; attempt: Atte
   );
 }
 
-function NumberResult({ exercise, attempt }: { exercise: Exercise; attempt: Attempt }) {
+export function NumberResult({ exercise, attempt }: { exercise: Exercise; attempt: Attempt }) {
   const solution = exercise.solution as NumericSolution;
   const given = 'value' in attempt.answer ? attempt.answer.value : null;
   const right = attempt.self_score === exercise.points;
@@ -474,7 +388,7 @@ function NumberResult({ exercise, attempt }: { exercise: Exercise; attempt: Atte
   );
 }
 
-function AnswerShown({ attempt }: { attempt: Attempt }) {
+export function AnswerShown({ attempt }: { attempt: Attempt }) {
   const text = 'text' in attempt.answer ? attempt.answer.text : 'code' in attempt.answer ? attempt.answer.code : '';
   if (!text) return null;
   return (
@@ -485,7 +399,7 @@ function AnswerShown({ attempt }: { attempt: Attempt }) {
   );
 }
 
-function Criteria({ attempt }: { attempt: Attempt }) {
+export function Criteria({ attempt }: { attempt: Attempt }) {
   return (
     <ul className="card plain-list" aria-label="Points per criterion">
       {attempt.feedback!.criteria.map((c, i) => (
@@ -504,7 +418,7 @@ function Criteria({ attempt }: { attempt: Attempt }) {
 }
 
 /** Offline, or without an AI grade: the user compares with the solution and gives points. */
-function SelfGrade({ exercise, attemptId }: { exercise: Exercise; attemptId: string }) {
+export function SelfGrade({ exercise, attemptId }: { exercise: Exercise; attemptId: string }) {
   const [points, setPoints] = useState<number[]>(() => exercise.rubric.map(() => 0));
   const total = points.reduce((a, b) => a + b, 0);
   return (
@@ -539,7 +453,7 @@ function SelfGrade({ exercise, attemptId }: { exercise: Exercise; attemptId: str
   );
 }
 
-function Solution({ exercise }: { exercise: Exercise }) {
+export function Solution({ exercise }: { exercise: Exercise }) {
   const s = exercise.solution;
   return (
     <div className="solution">
@@ -571,7 +485,7 @@ function Solution({ exercise }: { exercise: Exercise }) {
   );
 }
 
-function Sources({ exercise }: { exercise: Exercise }) {
+export function Sources({ exercise }: { exercise: Exercise }) {
   const pages = useSourcePages(exercise.source_page_ids);
   const location = useLocation();
   const back = { to: location.pathname + location.search, label: 'Back to the exercise' };

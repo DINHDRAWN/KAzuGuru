@@ -75,6 +75,7 @@ async function createSet(materialIds: string[], options: { count?: number; types
     changeOf('exercise_sets', id, 'create', {
       created_at: new Date().toISOString(),
       course_id: courseId,
+      kind: 'practice',
       topic_ids: [],
       material_ids: materialIds,
       types: options.types ?? ['multiple_choice', 'numeric', 'open_text', 'code'],

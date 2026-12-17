@@ -5,6 +5,7 @@ import { listTopics } from './topics.ts';
 import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
 import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
 import { getAttempt, getExercise, getPhoto, getSet, openSets, practiceExercises } from './exercises.ts';
+import { examExercises, getExam, getRun, listExams, listRuns, runAttempts } from './exams.ts';
 import type { Message } from '@kazuguru/shared';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
@@ -119,4 +120,33 @@ export function useSourcePages(pageIds: string[] | undefined) {
     }
     return result;
   }, [pageIds?.join(',')]);
+}
+
+export function useExams(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? listExams(courseId) : []), [courseId]);
+}
+
+/** undefined while loading, null if the exam does not exist (any more). */
+export function useExam(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getExam(id)) ?? null) : null), [id]);
+}
+
+export function useRuns(examId: string | undefined) {
+  return useLiveQuery(async () => (examId ? listRuns(examId) : []), [examId]);
+}
+
+export function useRun(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getRun(id)) ?? null) : null), [id]);
+}
+
+/** The questions of an exam in order; undefined while loading. */
+export function useExamExercises(examId: string | undefined) {
+  return useLiveQuery(async () => {
+    const exam = examId ? await getExam(examId) : undefined;
+    return exam ? examExercises(exam) : [];
+  }, [examId]);
+}
+
+export function useRunAttempts(runId: string | undefined) {
+  return useLiveQuery(async () => (runId ? runAttempts(runId) : []), [runId]);
 }

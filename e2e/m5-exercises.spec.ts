@@ -118,7 +118,7 @@ test('a course downloads its page images for offline use (SPEC, Download for off
   await page.getByRole('button', { name: 'Download' }).click();
   const sheet = page.getByRole('dialog', { name: 'Download for offline' });
   await expect(sheet).toContainText('The original images of 4 pages, about 0.6 MB');
-  await sheet.getByLabel('Create 50 more exercises first').uncheck();
+  await sheet.getByLabel('Create 50 more exercises and 2 mock exams first').uncheck();
   await sheet.getByRole('button', { name: 'Download' }).click();
   await expect(page.getByText(/^Downloaded on /)).toBeVisible({ timeout: 60_000 });
   const cached = await page.evaluate(async () => (await (await caches.open('page-images')).keys()).length);

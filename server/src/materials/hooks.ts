@@ -4,6 +4,7 @@ import { lockChanges, transaction, type Db } from '../db/db.ts';
 import type { AppliedChange, Session } from '../sync/sync.ts';
 import { serverStamps, serverUpdate } from '../sync/server-write.ts';
 import { queueJob } from './process.ts';
+import { finishExam } from '../exercises/create.ts';
 import { removeMaterialFiles } from './storage.ts';
 
 interface HookContext {
@@ -112,7 +113,11 @@ async function setChanged(ctx: HookContext, session: Session, change: AppliedCha
       `update jobs set status = 'cancelled', updated_at = now() where set_id = $1 and status in ('queued', 'waiting_for_budget', 'failed') returning id`,
       [change.id],
     );
-    if (waiting.rowCount) await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'stopped' });
+    if (waiting.rowCount) {
+      await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'stopped' });
+      // A stopped mock exam keeps the questions that are finished.
+      await finishExam(ctx.db, change.id);
+    }
     return false;
   }
   if (v.retry_at) {

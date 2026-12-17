@@ -42,7 +42,7 @@ export function endSession(key: string): void {
 }
 
 /** The latest practice of a course that is not finished, and where it continues. */
-export function unfinishedSession(courseId: string): { key: string; setId: string | null; done: number; total: number; next: number } | null {
+export function unfinishedSession(courseId: string): { key: string; query: string; done: number; total: number; next: number } | null {
   let best: { key: string; session: PracticeSession } | null = null;
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -61,9 +61,10 @@ export function unfinishedSession(courseId: string): { key: string; setId: strin
   const { key, session } = best;
   const setPart = key.slice(`${PREFIX}${courseId}:`.length);
   const done = session.ids.filter((id) => session.attempts[id]).length;
+  const scope = setPart === 'all' ? '' : setPart.startsWith('topics-') ? `topics=${setPart.slice(7)}&` : `set=${setPart}&`;
   return {
     key,
-    setId: setPart === 'all' ? null : setPart,
+    query: `${scope}n=`,
     done,
     total: session.ids.length,
     next: session.ids.findIndex((id) => !session.attempts[id]) + 1,

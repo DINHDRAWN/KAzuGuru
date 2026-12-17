@@ -182,6 +182,11 @@ export type ExerciseSetStatus = 'queued' | 'running' | 'waiting_for_budget' | 'd
  */
 export interface ExerciseSet extends SyncedRecord {
   course_id: string;
+  /** practice: exercises to practise; exam: the questions of a mock exam (M1). */
+  kind: 'practice' | 'exam';
+  /** A mock exam: its time and its total points (M1). */
+  duration_minutes: number | null;
+  total_points: number | null;
   /** Empty: the whole course. */
   topic_ids: string[];
   /** The ticked files; the AI reads only these (E1, rule 3). */
@@ -291,6 +296,35 @@ export interface Attempt extends SyncedRecord {
   max_points: number;
 }
 
+/** A mock exam (M1): its questions are the exercises of its set, in order. Made by the server. */
+export interface Exam extends SyncedRecord {
+  course_id: string;
+  /** The set that made it; the exam has the same id. */
+  set_id: string;
+  title: string;
+  duration_minutes: number;
+  total_points: number;
+  exercise_ids: string[];
+}
+
+/** What a sitting holds until it is handed in: the answers so far and the questions marked for review. */
+export interface ExamDraft {
+  answers: Record<string, AttemptAnswer>;
+  marked: string[];
+}
+
+/**
+ * One sitting of a mock exam. Answers are saved in draft_answers after every change and become
+ * attempts when the exam is handed in (SPEC, Data model).
+ */
+export interface ExamRun extends SyncedRecord {
+  exam_id: string;
+  course_id: string;
+  started_at: string;
+  draft_answers: ExamDraft;
+  handed_in_at: string | null;
+}
+
 export type SyncedTable =
   | 'courses'
   | 'topics'
@@ -301,7 +335,9 @@ export type SyncedTable =
   | 'messages'
   | 'exercise_sets'
   | 'exercises'
-  | 'attempts';
+  | 'attempts'
+  | 'exams'
+  | 'exam_runs';
 
 /**
  * One local change waiting to reach the server (sync rule 2). It names the changed fields and
