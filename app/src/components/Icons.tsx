@@ -143,3 +143,19 @@ export const RightIcon = (p: P) => (
     <path d="M9 5l7 7-7 7" />
   </Icon>
 );
+export const FlagIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <path d="M6 21V4h11l-2 4 2 4H6" />
+  </Icon>
+);
+export const SendIcon = (p: P) => (
+  <Icon size={22} {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Icon>
+);
+export const DocumentIcon = (p: P) => (
+  <Icon size={16} {...p}>
+    <path d="M6 3h8l4 4v14H6z" />
+    <path d="M14 3v4h4M9 12h6M9 16h6" />
+  </Icon>
+);

@@ -16,6 +16,7 @@ export async function exportAllData(): Promise<void> {
     files: notDeleted(await db.materials.toArray()),
     pages: notDeleted(await db.pages.toArray()),
     ai_spending: await db.ai_budgets.toArray(),
+    questions_and_answers: notDeleted(await db.messages.toArray()),
     activity: await db.activity.orderBy('happened_at').toArray(),
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));

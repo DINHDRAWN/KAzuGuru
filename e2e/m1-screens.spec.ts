@@ -223,17 +223,17 @@ test('buttons of later milestones explain that they are not available yet', asyn
   await expect(page.getByRole('heading', { name: 'Add material', level: 1 })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ethics notes') });
   await page.getByRole('button', { name: 'Add to course' }).click();
-  // With material, the course shows practice, create, ask and download, which come later.
+  // With material, the course shows practice, create and download, which come later. Ask works.
   const checks: [string, RegExp][] = [
     ['Practise', /Practice is not available yet/],
     ['Create', /Creating exercises and mock exams is not available yet/],
-    ['Ask', /Asking questions about your files is not available yet/],
     ['Download', /Downloading a course for offline use is not available yet/],
   ];
   for (const [button, text] of checks) {
     await page.getByRole('button', { name: button, exact: true }).click();
     await expect(page.getByRole('button', { name: button, exact: true })).toHaveAccessibleDescription(text);
   }
+  await expect(page.getByRole('link', { name: 'Ask', exact: true })).toBeVisible();
 });
 
 test.describe('dark theme', () => {

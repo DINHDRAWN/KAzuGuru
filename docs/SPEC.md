@@ -1,6 +1,6 @@
 # KAzuGuru specification
 
-Version of 16 December 2026, with the data model changes agreed for milestone 2 and Gemini as a second AI provider. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
+Version of 16 December 2026, with the data model changes agreed for milestones 2 and 4 and Gemini as a second AI provider. The app name is KAzuGuru; in code and addresses it is `kazuguru`.
 
 ## Summary
 
@@ -237,13 +237,14 @@ Fifteen tables hold everything. All except accounts, devices, jobs and ai_usage 
 | exams | One mock exam | course_id, title, duration_minutes, exercise_ids |
 | exam_runs | One sitting of a mock exam | exam_id, started_at, draft_answers, handed_in_at |
 | attempts | One answer to one exercise | exercise_id, exam_run_id, answer, photo_path, self_score, ai_score, override_score, feedback, grading_status |
-| messages | Questions and answers in Ask | course_id, role, text, material_ids, sources (number, page_id, quote), saved |
+| messages | Questions and answers in Ask | course_id, conversation_id, role, text, material_ids, page_id, reply_to, outcome, sources (number, page_id, quote), saved |
 | accounts | The single account | login, password_hash, password_set_at |
 | devices | One phone or laptop | name, kind, session_hash, last_seen_at |
 | jobs | Server work in progress | kind, status, progress, error |
 | ai_usage | Cost of each AI call | purpose, model, input_tokens, output_tokens, cost |
 | activity | One event in the activity log | event, is_problem, device_id (empty for the server), device_name, detail, happened_at |
 
+- In messages, conversation_id groups the questions and answers of one conversation, reply_to links an answer to its question, outcome is one of answered, not_answered or failed, and page_id is the page of "Ask about this page".
 - grading_status is one of graded_on_device, self_graded, waiting_for_ai or graded_by_ai.
 - During a mock exam, answers are saved in draft_answers and become attempts when the exam is handed in. The answer in an attempt is then fixed. Only the score, feedback and grading status can be added later.
 - The score that counts is override_score, then ai_score, then the device or self score.

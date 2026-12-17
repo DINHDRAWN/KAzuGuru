@@ -15,13 +15,18 @@ interface HookContext {
 
 /**
  * What follows a device's stored changes: a deleted file is removed, a retried or approved one
- * continues, a new topic is matched, a new monthly limit takes effect.
+ * continues, a new topic is matched, a new monthly limit takes effect, a question is answered.
  */
 export async function afterPush(ctx: HookContext, session: Session, applied: AppliedChange[]): Promise<void> {
   let work = false;
   for (const change of applied) {
     if (change.table === 'materials' && change.op === 'update') work = (await materialChanged(ctx, session, change)) || work;
     if (change.table === 'topics' && change.op === 'create') work = (await topicAdded(ctx, session, change)) || work;
+    if (change.table === 'messages' && change.op === 'create' && change.values.role === 'user') {
+      // A question: the server answers it, and the answer syncs back (A1).
+      await queueJob(ctx.db, { userId: session.userId, kind: 'answer', messageId: change.id });
+      work = true;
+    }
     if (change.table === 'ai_budgets' && 'limit_eur' in change.values) {
       await ctx.ai.setLimit(session.userId, Number(change.values.limit_eur));
       // Work stopped at the limit tries again now.

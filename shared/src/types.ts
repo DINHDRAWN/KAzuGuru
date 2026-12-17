@@ -124,7 +124,49 @@ export interface AiBudget extends SyncedRecord {
   spent_by_purpose: Record<AiPurpose, number>;
 }
 
-export type SyncedTable = 'courses' | 'topics' | 'activity' | 'materials' | 'pages' | 'ai_budgets';
+/** One source of an answer (A2): the page and the passage quoted from it, checked by the server (A4). */
+export interface MessageSource {
+  number: number;
+  page_id: string;
+  quote: string;
+}
+
+/**
+ * How a question ended (A5). answered: with at least one checked source; not_answered: the ticked
+ * files do not answer it; failed: the AI could not be reached or used.
+ */
+export type MessageOutcome = 'answered' | 'not_answered' | 'failed';
+
+/**
+ * A question (role user, written on the device) or its answer (role assistant, written by the
+ * server) in Ask. Questions and answers of one conversation share conversation_id (A6).
+ */
+export interface Message extends SyncedRecord {
+  course_id: string;
+  conversation_id: string;
+  role: 'user' | 'assistant';
+  /**
+   * A question: its text. An answer: its statements, each followed by its source numbers in
+   * brackets, for example "… change together [1]." Not answered: what the files do not cover;
+   * failed: the reason, in words for the user.
+   */
+  text: string;
+  /** The files ticked for the question (A1); an answer repeats those it searched (A5). */
+  material_ids: string[];
+  /** "Ask about this page": the page the question is about, always given to the AI. */
+  page_id: string | null;
+  /** An answer: the id of its question. */
+  reply_to: string | null;
+  outcome: MessageOutcome | null;
+  sources: MessageSource[];
+  /** A7: kept under Saved, readable offline. */
+  saved: boolean;
+}
+
+/** A question may be this long. */
+export const QUESTION_MAX_LENGTH = 2000;
+
+export type SyncedTable = 'courses' | 'topics' | 'activity' | 'materials' | 'pages' | 'ai_budgets' | 'messages';
 
 /**
  * One local change waiting to reach the server (sync rule 2). It names the changed fields and

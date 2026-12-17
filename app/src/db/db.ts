@@ -7,6 +7,7 @@ import {
   type AiBudget,
   type FieldTimes,
   type Material,
+  type Message,
   type OutboxEntry,
   type Page,
   type SyncedTable,
@@ -39,6 +40,7 @@ export const STAMPED_FIELDS = {
   materials: ['created_at', 'course_id', 'name', 'kind', 'topic_ids', 'size', 'mime', 'deleted_at'],
   pages: [],
   ai_budgets: ['limit_eur'],
+  messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'saved', 'deleted_at'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
@@ -55,6 +57,7 @@ export class KazuguruDb extends Dexie {
   pages!: EntityTable<Page, 'id'>;
   ai_budgets!: EntityTable<AiBudget, 'id'>;
   uploads!: EntityTable<UploadRow, 'id'>;
+  messages!: EntityTable<Message, 'id'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -88,6 +91,10 @@ export class KazuguruDb extends Dexie {
       pages: 'id, material_id, [material_id+page_number], course_id',
       ai_budgets: 'id, month',
       uploads: 'id',
+    });
+    // Milestone 4: questions and answers in Ask.
+    this.version(4).stores({
+      messages: 'id, course_id, [conversation_id+created_at], reply_to',
     });
   }
 }

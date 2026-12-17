@@ -2,11 +2,14 @@ import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-
 import { Activity } from './screens/Activity.tsx';
 import { AddMaterial } from './screens/AddMaterial.tsx';
 import { AiSpending } from './screens/AiSpending.tsx';
+import { Ask, AskNew } from './screens/Ask.tsx';
+import { AskSource } from './screens/AskSource.tsx';
 import { Course } from './screens/Course.tsx';
 import { Courses } from './screens/Courses.tsx';
 import { EditCourse } from './screens/EditCourse.tsx';
 import { Home } from './screens/Home.tsx';
 import { Login } from './screens/Login.tsx';
+import { SavedAnswer, SavedAnswers } from './screens/Saved.tsx';
 import { NewCourse } from './screens/NewCourse.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { SourcePage } from './screens/SourcePage.tsx';
@@ -39,6 +42,11 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/topics', element: <Topics /> },
       { path: '/courses/:courseId/material/new', element: <AddMaterial /> },
       { path: '/courses/:courseId/materials/:materialId/pages/:pageNumber', element: <SourcePage /> },
+      { path: '/courses/:courseId/ask', element: <AskNew /> },
+      { path: '/courses/:courseId/ask/:conversationId', element: <Ask /> },
+      { path: '/courses/:courseId/saved', element: <SavedAnswers /> },
+      { path: '/courses/:courseId/answers/:answerId', element: <SavedAnswer /> },
+      { path: '/courses/:courseId/answers/:answerId/sources/:number', element: <AskSource /> },
       { path: '/sync', element: <Sync /> },
       { path: '/settings', element: <Settings /> },
       { path: '/settings/activity', element: <Activity /> },

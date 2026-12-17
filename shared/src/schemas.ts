@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { DEVICE_EVENTS, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
-import { COURSE_LANGUAGES, DEVICE_KINDS, MATERIAL_KINDS, type SyncedTable } from './types.ts';
+import { COURSE_LANGUAGES, DEVICE_KINDS, MATERIAL_KINDS, QUESTION_MAX_LENGTH, type SyncedTable } from './types.ts';
 import { isDateOnly, MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH } from './validation.ts';
 
 const iso = z.iso.datetime({ offset: true });
@@ -63,11 +63,26 @@ export const WRITABLE_FIELDS = {
   pages: z.object({}).strict(),
   // Of the monthly AI budget, a device may only set the limit (SPEC, Screens: AI spending).
   ai_budgets: z.object({ limit_eur: z.number().min(0).max(1000) }).partial().strict(),
+  // A device asks questions (role user only) and saves or deletes answers.
+  messages: z
+    .object({
+      created_at: iso,
+      course_id: z.uuid(),
+      conversation_id: z.uuid(),
+      role: z.literal('user'),
+      text: z.string().trim().min(1).max(QUESTION_MAX_LENGTH),
+      material_ids: z.array(z.uuid()).min(1).max(200),
+      page_id: z.uuid().nullable(),
+      saved: z.boolean(),
+      deleted_at: iso.nullable(),
+    })
+    .partial()
+    .strict(),
 } satisfies Record<SyncedTable, z.ZodType>;
 
 export const outboxEntrySchema = z.object({
   change_id: z.uuid(),
-  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets']),
+  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages']),
   record_id: z.uuid(),
   op: z.enum(['create', 'update']),
   fields: z.record(z.string(), z.unknown()),

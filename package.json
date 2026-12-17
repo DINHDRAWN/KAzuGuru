@@ -21,7 +21,8 @@
     "start": "node server/src/main.ts",
     "account": "node server/src/cli/account.ts",
     "backup": "node server/src/cli/backup.ts",
-    "test:server": "vitest run --project server"
+    "test:server": "vitest run --project server",
+    "check:ask": "node e2e/check-ask.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

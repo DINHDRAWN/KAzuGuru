@@ -78,6 +78,14 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   // Made by the server only: a device cannot create these.
   pages: ['server only'],
   ai_budgets: ['server only'],
+  // A device writes questions; answers come from the server.
+  messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id'],
+};
+
+/** Fields a device may still change in a record after creating it; other fields stay as created. */
+export const CHANGEABLE_LATER: Partial<Record<SyncedTable, string[]>> = {
+  // A question and its answer stay as they were asked and checked; only saving and deleting change.
+  messages: ['saved', 'deleted_at'],
 };
 
 /** C2: files that can be added, and their size limit. */

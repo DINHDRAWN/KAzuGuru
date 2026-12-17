@@ -1,4 +1,5 @@
 import {
+  CHANGEABLE_LATER,
   DEVICE_EVENTS,
   mergeFields,
   PULL_LIMIT,
@@ -47,6 +48,10 @@ const COLUMNS: Record<SyncedTable, string[]> = {
   ai_budgets: [
     'id', 'user_id', 'month', 'limit_eur', 'spent_eur', 'spent_by_purpose', 'created_at', 'updated_at', 'deleted_at',
     'field_times', 'seq',
+  ],
+  messages: [
+    'id', 'user_id', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'reply_to', 'outcome',
+    'sources', 'saved', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
 };
 
@@ -137,6 +142,10 @@ export async function applyPush(
       applied.push({ table, id: row.id, op: 'update', values: fields });
       confirmed.push(entry.change_id);
       continue;
+    }
+    const changeable = CHANGEABLE_LATER[table];
+    if (changeable) {
+      for (const field of Object.keys(fields)) if (!changeable.includes(field)) delete fields[field];
     }
     const merged = mergeFields(row, fields, changeStamp);
     if (merged.changed) {

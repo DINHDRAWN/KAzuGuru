@@ -132,7 +132,7 @@ describe('Gemini adapter', () => {
     await expect(gemini.generateText(request)).rejects.toThrow(/empty/);
   });
 
-  it('retries a busy service shortly, then leaves the wait to the worker', async () => {
+  it('retries a busy service shortly, and leaves rate limits to the worker', async () => {
     const request = { role: 'labels' as const, system: 's', content: [{ type: 'text' as const, text: 'q' }], maxTokens: 100 };
     const quota = {
       status: 429,
@@ -145,13 +145,14 @@ describe('Gemini adapter', () => {
         },
       },
     };
-    const { baseUrl, received } = await fakeGemini([{ status: 503, body: {} }, { body: answer('ok') }, quota, quota, quota]);
+    const { baseUrl, received } = await fakeGemini([{ status: 503, body: {} }, { body: answer('ok') }, quota]);
     const gemini = provider(baseUrl);
     expect((await gemini.generateText(request)).text).toBe('ok');
     const busy = await gemini.generateText(request).catch((e: unknown) => e);
     expect(busy).toBeInstanceOf(AiBusyError);
     expect((busy as AiBusyError).retryAfterMs).toBe(37_000);
-    expect(received).toHaveLength(5);
+    // A rate limit is not asked again at once: that would only use up more of the quota.
+    expect(received).toHaveLength(3);
   });
 
   it('fails at once for a wrong key or an account without credit, without passing on the provider’s text', async () => {

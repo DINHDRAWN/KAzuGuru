@@ -3,6 +3,8 @@ import { db } from './db.ts';
 import { getCourse, listCourses } from './courses.ts';
 import { listTopics } from './topics.ts';
 import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
+import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
+import type { Message } from '@kazuguru/shared';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
 
@@ -52,4 +54,28 @@ export function useUploads() {
 /** This month's AI spending; null before the first fetch from the server. */
 export function useBudget() {
   return useLiveQuery(async () => (await currentBudget()) ?? null, []);
+}
+
+/** A7: a conversation in Ask, oldest first. */
+export function useConversation(conversationId: string | undefined) {
+  return useLiveQuery(async () => (conversationId ? listConversation(conversationId) : []), [conversationId]);
+}
+
+/** undefined while loading, null if the message does not exist (any more). */
+export function useMessage(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getMessage(id)) ?? null) : null), [id]);
+}
+
+export function useSaved(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? listSaved(courseId) : []), [courseId]);
+}
+
+/** The sources of an answer that may be shown (rule 4), with their pages. */
+export function useShownSources(answer: Message | null | undefined) {
+  return useLiveQuery(async () => (answer ? shownSources(answer) : []), [answer?.id, answer?.updated_at]);
+}
+
+/** The files ticked for the next question; undefined while loading, null if never chosen. */
+export function useTicked(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? ((await getTicked(courseId)) ?? null) : null), [courseId]);
 }

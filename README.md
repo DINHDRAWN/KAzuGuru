@@ -13,7 +13,8 @@ A private study app that answers questions from your own course files and create
 | 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
 | 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
 | 3. Material | Built and tested: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
-| 4–7 | Not started. Their buttons are visible and say that they are not available yet. |
+| 4. Ask | Built and tested: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI: `npm run check:ask` (below) |
+| 5–7 | Not started. Their buttons are visible and say that they are not available yet. |
 
 ## Needs
 
@@ -61,6 +62,12 @@ Two providers work, set with `AI_PROVIDER` in `.env`:
 
 **Gemini's free tier:** when its rate limit or daily quota is reached, the work waits (at least a minute, as long as Google asks) and continues by itself; the file stays "processing". Google's terms for free use say that Google may use what is sent to improve its products and that people may read it. In the EU, Switzerland and the UK, the terms have said that the paid-service data protection applies to free use too; check the current terms before uploading material you do not want shared. The app counts Gemini costs at Google's paid prices even on the free tier, so the AI spending screen shows what the work would cost, not what is charged.
 
+### Ask
+
+**Ask** on a course answers questions only from the files ticked for them. The question is saved on the device and synced; the server finds the pages (Postgres full-text search in English and German, plus the topics of the pages; if the ticked files have at most 40,000 characters together, they are given whole), the main model writes the answer with a source for every statement, and the server keeps only sources whose quote is word for word on its page. Without a checked source, the answer is "Your files do not answer this". Asking needs the server; saved answers and their pages can be read offline.
+
+To check answers with the real AI (milestone 4 "Done when"): put `AI_PROVIDER` and `AI_API_KEY` into `.env`, start Docker, and run `npm run check:ask`. It starts the test stack with that provider, asks 20 questions that an invented 24-page statistics script answers and 5 that it does not (`e2e/ask-course.ts`), prints each result, and switches the test stack back to the fake AI. Only the invented script is sent to the provider. It takes a few minutes; with Claude Opus 5.5 it costs about €1–2, on Gemini's free tier nothing.
+
 A model the app has no price for is never called (`server/src/ai/prices.ts` lists the known ones). A wrong key, or an account without credit, makes the file fail with "The AI provider refused the API key or the account".
 
 The key stays on the server; the app never sees it. Every AI call first reserves the most it can cost and is not made if that would pass the monthly limit (default €10, changed under Settings › AI spending). Costs are counted with 1 US dollar = 1 euro unless `AI_USD_TO_EUR` says otherwise, so they are a little overstated. Before a job estimated above €0.50, or above what is left of the limit, the file waits with its estimate and a Start button.
@@ -76,6 +83,7 @@ The key stays on the server; the app never sees it. Every AI call first reserves
 | Server tests (real Postgres in Docker) | `npm run test:server` |
 | Browser tests (Playwright, Docker test stack) | `npm run test:e2e`; the report is in `playwright-report/` |
 | Everything | `npm run test:all` |
+| Answers with the real AI | `npm run check:ask` (needs a key in `.env`, see "Ask") |
 
 The server and browser tests start their own Docker stack, `kazuguru-test` (`compose.test.yaml`, settings in `e2e/test.env`), on ports 3100 and 5433. It has its own database volume and backup folder (`data/test-backups`), so tests never touch your data. Remove it with `docker compose -p kazuguru-test down -v`.
 
@@ -94,6 +102,10 @@ The development server does not register the offline service worker. To try offl
   - An upload interrupted by a lost connection and by closing the app continues where it stopped. The server receives the file once, identical.
   - With a small limit, the file first waits with its estimate. After Start, the work stops at the limit, studying offline still works, and a higher limit lets it finish.
 - `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions, waiting when the provider is busy, failing at once for a refused key.
+- **Milestone 4, "Done when":** `e2e/m4-done-when.spec.ts`, with the fake AI, through the app's screens: the 25 questions of `e2e/ask-course.ts`. Each of the 20 answerable ones shows a source on the right page whose quote is word for word on that page; the 5 others show "Your files do not answer this". A source opens its page with the passage highlighted. With the real AI: `npm run check:ask`.
+- `e2e/m4-ask.spec.ts`: only the ticked files are searched, "Search all files", changing the files in a conversation, saving an answer offline and reading it with its source, "Ask about this page".
+- `server/src/ask.test.ts`: numbered sources with checked quotes, an invented quote removed, only ticked files given to the AI, "not answered" with what is missing, follow-up questions, search in large files, a device cannot write or change an answer, the limit and a missing key, nothing private in the log.
+- `shared/src/quotes.test.ts`: when a quote counts as found on its page.
 - `server/src/ai/gemini.test.ts`: the Gemini adapter against a local stand-in for Google's API (no network): the key only in a header, the fixed answer form, blocked and cut-off answers, rate limits, refused keys, and choosing the provider in `.env`.
 - `e2e/m2-setup.spec.ts`: creating the account on the login screen, only once, on a fresh server.
 - `e2e/m2-account.spec.ts`: wrong password, staying logged in, a new password set while offline, logging out with waiting changes, the live activity log, export, account deletion.

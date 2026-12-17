@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { SyncedTable } from '@kazuguru/shared';
 import { Writable } from 'node:stream';
 import pg from 'pg';
 import { FakeProvider } from '../src/ai/fake.ts';
@@ -114,7 +115,7 @@ export async function loginDevice(
 }
 
 export function changeOf(
-  table: 'courses' | 'topics' | 'activity' | 'materials' | 'pages' | 'ai_budgets',
+  table: SyncedTable,
   recordId: string,
   op: 'create' | 'update',
   fields: Record<string, unknown>,

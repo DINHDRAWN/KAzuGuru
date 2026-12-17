@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ChatIcon, LeftIcon, RightIcon } from '../components/Icons.tsx';
-import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useMaterial, usePage } from '../db/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -14,7 +13,6 @@ export function SourcePage() {
   const course = useCourse(courseId);
   const material = useMaterial(materialId);
   const page = usePage(materialId, n);
-  const [note, showNote] = useLaterNote();
   const [imageFailed, setImageFailed] = useState<string | null>(null);
 
   if (course === undefined || material === undefined || page === undefined) return null;
@@ -37,11 +35,13 @@ export function SourcePage() {
       }
       footer={
         <>
-          <LaterNote note={note} id="ask-page-note" />
-          <button type="button" className="btn btn-primary" aria-describedby="ask-page-note" onClick={() => showNote(LATER.ask)}>
+          <Link
+            to={`/courses/${course.id}/ask?file=${material.id}${page ? `&page=${page.id}` : ''}`}
+            className="btn btn-primary"
+          >
             <ChatIcon />
             Ask about this page
-          </button>
+          </Link>
         </>
       }
     >

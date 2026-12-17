@@ -148,10 +148,10 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
             <PlusIcon />
             Create
           </button>
-          <button type="button" className="btn btn-secondary" aria-describedby="course-note" onClick={() => showNote(LATER.ask)}>
+          <Link to={`/courses/${course.id}/ask`} className="btn btn-secondary">
             <ChatIcon />
             Ask
-          </button>
+          </Link>
         </div>
         <LaterNote note={note} id="course-note" />
       </div>

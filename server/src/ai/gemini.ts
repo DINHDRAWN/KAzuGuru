@@ -23,7 +23,7 @@ import {
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
 
-/** Short retries for a busy service; longer waits are the worker's job (AiBusyError). */
+/** Short retries for a busy service (not for rate limits); longer waits are the worker's job (AiBusyError). */
 const RETRIES = 2;
 const TIMEOUT_MS = 120_000;
 
@@ -134,13 +134,16 @@ export class GeminiProvider implements AiProvider {
       }
       const status = res.status;
       const error = await errorOf(res);
-      // Rate limits and a busy service: retry shortly, then let the worker wait longer.
-      if (status === 429 || status >= 500) {
+      // A rate limit or used-up quota: asking again at once would only use up more of it, so the
+      // worker waits as long as Google asks.
+      if (status === 429) throw new AiBusyError(retryAfterMs(res, error));
+      // A busy service: retry shortly, then let the worker wait longer.
+      if (status >= 500) {
         if (attempt < RETRIES) {
           await this.wait(attempt);
           continue;
         }
-        if (status === 429 || status === 503) throw new AiBusyError(retryAfterMs(res, error));
+        if (status === 503) throw new AiBusyError(retryAfterMs(res, error));
         throw new Error(`The Gemini API failed (HTTP ${status}).`);
       }
       // A wrong key, no credit left, or the free tier not offered here: trying again does not help.
