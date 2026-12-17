@@ -2123,11 +2123,6 @@ li + li > .idea-row {
   color: var(--muted);
 }
 
-.result-actions {
-  display: flex;
-  justify-content: space-around;
-  gap: 12px;
-}
 
 .btn-two-lines {
   flex-direction: column;

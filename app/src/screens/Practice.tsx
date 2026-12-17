@@ -10,8 +10,8 @@ import {
   type NumericSolution,
   type TextSolution,
 } from '@kazuguru/shared';
-import { ChevronIcon, CloseIcon, FileIcon, FlagIcon } from '../components/Icons.tsx';
-import { answerExercise, overrideScore, practiceOrder, reportExercise, selfGrade } from '../db/exercises.ts';
+import { ChevronIcon, CloseIcon, FileIcon } from '../components/Icons.tsx';
+import { answerExercise, practiceOrder, selfGrade } from '../db/exercises.ts';
 import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -22,7 +22,7 @@ const pointsText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1
 const title = (exercise: Exercise) => exercise.prompt.split('\n')[0]!;
 const task = (exercise: Exercise) => exercise.prompt.split('\n').slice(1).join('\n').trim();
 
-/** E2, E4–E8 (screens 26–31): one exercise at a time; then its grade, solution and source. */
+/** E2, E4–E6 (screens 26–31): one exercise at a time; then its grade, solution and source. */
 export function Practice() {
   const { courseId } = useParams();
   const [params, setParams] = useSearchParams();
@@ -341,7 +341,6 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
   const photo = usePhoto(props.attemptId);
   const server = useServerState();
   const [showSolution, setShowSolution] = useState(false);
-  const [sheet, setSheet] = useState<'points' | 'report' | null>(null);
   const [gradeMyself, setGradeMyself] = useState(false);
 
   if (!attempt) return null;
@@ -356,8 +355,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
   if (exercise.type === 'multiple_choice' || exercise.type === 'numeric') heading = full ? 'Correct' : 'Not quite';
   else if (graded) heading = attempt.feedback!.summary || 'Graded';
   else if (attempt.feedback?.unreadable) heading = 'The AI could not read your photo';
-  else if (attempt.self_score !== null && attempt.override_score === null) heading = 'Graded by you';
-  else if (attempt.override_score !== null) heading = 'Points set by you';
+  else if (attempt.self_score !== null) heading = 'Graded by you';
   else heading = server?.status === 'away' ? 'Compare with the solution' : 'Grading your answer…';
 
   return (
@@ -381,7 +379,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
         {open && !photo && <AnswerShown attempt={attempt} />}
 
         {graded && <Criteria attempt={attempt} />}
-        {graded && attempt.feedback!.unsure && <p className="note">The AI is not sure about this grade. Check it, and change the points if needed.</p>}
+        {graded && attempt.feedback!.unsure && <p className="note">The AI is not sure about this grade. Compare your answer with the solution.</p>}
         {waiting && !needsOwnPoints && attempt.self_score === null && (
           <div className="section">
             <p className="note" role="status">
@@ -394,7 +392,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
         )}
         {waiting && attempt.feedback?.error && <p className="error-text">{attempt.feedback.error}</p>}
         {waiting && attempt.self_score !== null && (
-          <p className="note">The AI grade follows when your mini PC is reachable, and then counts, unless you set the points by hand.</p>
+          <p className="note">The AI grade follows when your mini PC is reachable, and then counts.</p>
         )}
         {needsOwnPoints && <SelfGrade exercise={exercise} attemptId={attempt.id} />}
 
@@ -409,23 +407,12 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
           <Sources exercise={exercise} />
         </div>
 
-        <div className="result-actions">
-          <button type="button" className="btn-link" onClick={() => setSheet('points')}>
-            Change points
-          </button>
-          <button type="button" className="btn-link" onClick={() => setSheet('report')} disabled={exercise.status === 'reported'}>
-            <FlagIcon />
-            {exercise.status === 'reported' ? 'Reported as wrong' : 'Report as wrong'}
-          </button>
-        </div>
       </main>
       <footer className="screen-footer">
         <button type="button" className="btn btn-primary" onClick={props.onNext}>
           {props.last ? 'Finish' : 'Next exercise'}
         </button>
       </footer>
-      {sheet === 'points' && <PointsSheet attempt={attempt} max={exercise.points} onClose={() => setSheet(null)} />}
-      {sheet === 'report' && <ReportSheet exercise={exercise} onClose={() => setSheet(null)} />}
     </>
   );
 }
@@ -607,98 +594,6 @@ function Sources({ exercise }: { exercise: Exercise }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Modal(props: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    if (ref.current && !ref.current.open) ref.current.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        props.onClose();
-      }}
-    >
-      <div className="sheet-body">
-        <h2 id={titleId} className="sheet-title">
-          {props.title}
-        </h2>
-        {props.children}
-      </div>
-    </dialog>
-  );
-}
-
-/** E8: points by hand, which count over every other grade. */
-function PointsSheet({ attempt, max, onClose }: { attempt: Attempt; max: number; onClose: () => void }) {
-  const [value, setValue] = useState(String(countingScore(attempt) ?? 0));
-  const [problem, setProblem] = useState('');
-  async function save() {
-    const points = parseNumber(value);
-    if (points === null || points < 0 || points > max) return setProblem(`Give between 0 and ${pointsText(max)} points.`);
-    await overrideScore(attempt.id, points);
-    onClose();
-  }
-  return (
-    <Modal title="Change points" onClose={onClose}>
-      <p className="sheet-text">Your points count instead of any other grade.</p>
-      <label className="field">
-        <span className="field-label">Points, out of {pointsText(max)}</span>
-        <input className="input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-      </label>
-      {problem && <p className="error-text">{problem}</p>}
-      <div className="sheet-actions">
-        <button type="button" className="btn btn-primary" onClick={() => void save()}>
-          Save points
-        </button>
-        {attempt.override_score !== null && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              void overrideScore(attempt.id, null);
-              onClose();
-            }}
-          >
-            Use the grade again
-          </button>
-        )}
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-/** E7: a wrong exercise leaves practice and statistics. */
-function ReportSheet({ exercise, onClose }: { exercise: Exercise; onClose: () => void }) {
-  return (
-    <Modal title="Report as wrong?" onClose={onClose}>
-      <p className="sheet-text">The exercise leaves practice and your statistics, on every device.</p>
-      <div className="sheet-actions">
-        <button
-          type="button"
-          className="btn btn-danger"
-          onClick={() => {
-            void reportExercise(exercise.id);
-            onClose();
-          }}
-        >
-          Report as wrong
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onClose}>
-          Keep it
-        </button>
-      </div>
-    </Modal>
   );
 }
 

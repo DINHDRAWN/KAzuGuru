@@ -99,11 +99,6 @@ export function retrySet(id: string): Promise<void> {
   return change<ExerciseSet>('exercise_sets', id, { retry_at: changeTime().now }, { status: 'queued', error: null });
 }
 
-/** E7: reported as wrong, out of practice and statistics. */
-export function reportExercise(id: string): Promise<void> {
-  return change<Exercise>('exercises', id, { status: 'reported' });
-}
-
 export async function getSet(id: string): Promise<ExerciseSet | undefined> {
   const set = await db.exercise_sets.get(id);
   return set && set.deleted_at === null ? set : undefined;
@@ -119,7 +114,7 @@ export async function openSets(courseId: string): Promise<ExerciseSet[]> {
   return sets.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** Exercises that can be practised: not reported as wrong (E7). */
+/** Exercises that can be practised. */
 export async function practiceExercises(courseId: string, setId?: string | null): Promise<Exercise[]> {
   const exercises = setId
     ? await db.exercises.where('set_id').equals(setId).toArray()
@@ -193,11 +188,6 @@ export async function selfGrade(attemptId: string, points: number): Promise<void
   // A grade the AI has given stays the one that counts.
   if (attempt.grading_status === 'waiting_for_ai') fields.grading_status = 'self_graded';
   await change<Attempt>('attempts', attemptId, fields);
-}
-
-/** E8: points set by hand, which count over every other grade. */
-export function overrideScore(attemptId: string, points: number | null): Promise<void> {
-  return change<Attempt>('attempts', attemptId, { override_score: points });
 }
 
 export async function getExercise(id: string): Promise<Exercise | undefined> {

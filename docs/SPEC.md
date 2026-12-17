@@ -80,8 +80,8 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | E4 | Grade multiple choice and numeric answers on the device, with a tolerance for numbers |
 | E5 | Grade open text and code with AI against the points scheme, showing points and what is missing |
 | E6 | Accept a photo of a handwritten answer |
-| E7 | Report an exercise as wrong, which removes it from practice and statistics |
-| E8 | Override any grade by hand |
+| E7 | Removed on 17 December 2026 at the user's request (it was: report an exercise as wrong) |
+| E8 | Removed on 17 December 2026 at the user's request (it was: override any grade by hand) |
 | E9 | Show how many exercises are ready while a set or a mock exam is being created; the server keeps working when the app is closed; “Stop” keeps the exercises that are finished |
 | E10 | If creation fails, keep the finished exercises, say why it failed, and offer to create only the missing ones |
 
@@ -162,7 +162,7 @@ The app always reads from and writes to the device first. The internet is only n
 - The app is closed in the middle of a mock exam: answers are saved after every change and the exam resumes.
 - A new password is set while a device is offline: the app stays usable there and shows the login screen only when it reaches the server again.
 - The device is short of space: the app warns before a download and never deletes attempts that have not been synced.
-- An AI grade arrives after self-grading: the AI grade counts, unless the grade was overridden by hand.
+- An AI grade arrives after self-grading: the AI grade counts.
 
 ## Screens
 

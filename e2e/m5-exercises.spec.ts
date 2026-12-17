@@ -17,7 +17,7 @@ async function createSet(page: Page, courseId: string, types: string[], count: n
   });
 }
 
-test('points can be changed by hand, and a wrong exercise leaves practice (E7, E8)', async ({ page }) => {
+test('a wrong multiple choice answer shows the correct one (E4)', async ({ page }) => {
   test.setTimeout(120_000);
   const courseId = await courseWithFiles(page, 'Statistics', [{ name: ASK_FILE, buffer: makePdf(askCoursePages()) }]);
   await createSet(page, courseId, ['Multiple choice'], 2);
@@ -29,22 +29,11 @@ test('points can be changed by hand, and a wrong exercise leaves practice (E7, E
   await expect(page.getByLabel('0 of 1 points')).toBeVisible();
   await expect(page.getByText('✓ Correct answer')).toBeVisible();
   await expect(page.getByText('✕ Your answer')).toBeVisible();
-
-  // E8: points by hand count over the device's grade.
-  await page.getByRole('button', { name: 'Change points' }).click();
-  await page.getByRole('dialog', { name: 'Change points' }).getByLabel(/Points, out of 1/).fill('1');
-  await page.getByRole('button', { name: 'Save points' }).click();
-  await expect(page.getByLabel('1 of 1 points')).toBeVisible();
-
-  // E7: reported as wrong, it leaves practice.
-  await page.getByRole('button', { name: 'Report as wrong' }).click();
-  await page.getByRole('dialog', { name: 'Report as wrong?' }).getByRole('button', { name: 'Report as wrong' }).click();
-  await expect(page.getByRole('button', { name: 'Reported as wrong' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Next exercise' }).click();
-  await page.getByRole('link', { name: 'Close practice' }).click();
-  await page.getByRole('button', { name: 'Start a new practice' }).click();
-  await expect(page.getByText('1/1', { exact: true })).toBeVisible();
+  // Removed at the user's request (E7, E8).
+  await expect(page.getByRole('button', { name: 'Change points' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Report as wrong' })).toHaveCount(0);
 });
+
 
 test('a practice that is not finished can be continued, and a source leads back to its exercise', async ({ page }) => {
   test.setTimeout(120_000);
