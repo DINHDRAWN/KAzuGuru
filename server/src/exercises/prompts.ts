@@ -85,7 +85,10 @@ export function writeRequest(input: {
       'given pages are only about such things, use those parts of them that teach the subject. ' +
       `Write exactly ${input.slots.length} exercises, with the types listed in <slots>, in that order ("any": choose ` +
       'the type that fits the material best). ' +
-      'Give each a short title (one line) and the task. In source_pages, list the refs of the pages the exercise and ' +
+      'Give each a short title (one line) and the task. Each task must make sense on its own, because the student may ' +
+      'not have that page in front of them: if it refers to a scenario, case, claim, quote, example or study from the ' +
+      'material, give its relevant content in the task, briefly (for a scenario, a summary of a few sentences). ' +
+      'In source_pages, list the refs of the pages the exercise and ' +
       'its solution come from. ' +
       (input.topics.length ? 'Set topic_id to the id of the student\'s topic it practises, from <topics>, or null. ' : 'Set topic_id to null. ') +
       'Do not repeat the exercises listed in <avoid>. Fields that do not apply to a type are null. ' +
