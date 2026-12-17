@@ -7,6 +7,7 @@ import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
 import { useCourse, useMaterials, useOpenSets, usePracticeExercises, useTopics, useUploads } from '../db/hooks.ts';
 import { DownloadRow } from './Download.tsx';
+import { endSession, unfinishedSession } from '../lib/practiceSession.ts';
 import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
 import { formatDate } from '../lib/dates.ts';
 import { statusLine } from '../lib/materialStatus.ts';
@@ -133,6 +134,8 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   const [note, showNote] = useLaterNote();
   const navigate = useNavigate();
   const exercises = usePracticeExercises(course.id);
+  // A practice that is not finished can be continued (it is kept on this device).
+  const [unfinished] = useState(() => unfinishedSession(course.id));
   const sets = useOpenSets(course.id);
   const tabs: [Tab, string][] = [
     ['topics', 'Topics'],
@@ -143,14 +146,41 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   return (
     <>
       <div className="course-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          aria-describedby="course-note"
-          onClick={() => (exercises && exercises.length > 0 ? navigate(`/courses/${course.id}/practice`) : showNote(LATER.practise))}
-        >
-          Practise
-        </button>
+        {unfinished ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary btn-two-lines"
+              onClick={() =>
+                navigate(`/courses/${course.id}/practice?${unfinished.setId ? `set=${unfinished.setId}&` : ''}n=${unfinished.next}`)
+              }
+            >
+              Continue practice
+              <span className="btn-detail">
+                {unfinished.done} of {unfinished.total} done
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-text"
+              onClick={() => {
+                endSession(unfinished.key);
+                navigate(`/courses/${course.id}/practice`);
+              }}
+            >
+              Start a new practice
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-describedby="course-note"
+            onClick={() => (exercises && exercises.length > 0 ? navigate(`/courses/${course.id}/practice`) : showNote(LATER.practise))}
+          >
+            Practise
+          </button>
+        )}
         <div className="course-actions-row">
           <Link to={`/courses/${course.id}/create`} className="btn btn-secondary">
             <PlusIcon />

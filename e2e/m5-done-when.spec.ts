@@ -66,7 +66,7 @@ test('M5 done when: a saved set can be practised offline', async ({ page, contex
     const type = await answer(page);
     if (type === 'open_text') {
       // Offline: compare with the model solution and give yourself points.
-      await expect(page.getByRole('heading', { name: 'Compare with the model solution' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Compare with the solution' })).toBeVisible();
       for (const group of await page.getByRole('region', { name: 'Your points' }).getByRole('group').all()) {
         await group.getByRole('button').last().click();
       }

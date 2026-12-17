@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ChatIcon, LeftIcon, RightIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useMaterial, usePage } from '../db/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { KIND_LABELS } from './kinds.ts';
 
-/** C5: an original page inside the app (screen 32), with links back to its exercises later. */
+/** C5: an original page inside the app (screen 32). */
 export function SourcePage() {
   const { courseId, materialId, pageNumber } = useParams();
   const n = Math.max(1, Number(pageNumber) || 1);
@@ -14,6 +14,8 @@ export function SourcePage() {
   const material = useMaterial(materialId);
   const page = usePage(materialId, n);
   const [imageFailed, setImageFailed] = useState<string | null>(null);
+  // Opened from an exercise: back leads there, not to the course.
+  const from = (useLocation().state as { back?: { to: string; label: string } } | null)?.back ?? null;
 
   if (course === undefined || material === undefined || page === undefined) return null;
   if (course === null || material === null) return <CourseNotFound />;
@@ -24,7 +26,7 @@ export function SourcePage() {
   return (
     <SubScreen
       title={`${material.name}, page ${n}`}
-      back={{ to: `/courses/${course.id}?tab=material`, label: 'Back to the course' }}
+      back={from ?? { to: `/courses/${course.id}?tab=material`, label: 'Back to the course' }}
       action={
         <div className="source-heading">
           <span className="source-title">{material.name}</span>
@@ -69,7 +71,7 @@ export function SourcePage() {
 
       <nav className="pager" aria-label="Pages">
         {n > 1 ? (
-          <Link to={`${base}/${n - 1}`} className="btn btn-secondary pager-button" aria-label="Previous page" replace>
+          <Link to={`${base}/${n - 1}`} className="btn btn-secondary pager-button" aria-label="Previous page" replace state={from ? { back: from } : undefined}>
             <LeftIcon />
           </Link>
         ) : (
@@ -79,7 +81,7 @@ export function SourcePage() {
           {n} of {total}
         </span>
         {n < total ? (
-          <Link to={`${base}/${n + 1}`} className="btn btn-secondary pager-button" aria-label="Next page" replace>
+          <Link to={`${base}/${n + 1}`} className="btn btn-secondary pager-button" aria-label="Next page" replace state={from ? { back: from } : undefined}>
             <RightIcon />
           </Link>
         ) : (
@@ -87,12 +89,6 @@ export function SourcePage() {
         )}
       </nav>
 
-      <section className="section" aria-labelledby="page-exercises">
-        <h2 id="page-exercises" className="section-title">
-          Exercises from this page
-        </h2>
-        <div className="empty-card">Exercises made from this page appear here.</div>
-      </section>
     </SubScreen>
   );
 }

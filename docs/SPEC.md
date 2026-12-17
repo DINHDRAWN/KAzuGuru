@@ -179,7 +179,7 @@ The app is designed for the phone first and shows no courses until the user adds
 | Add material | Files, their type and the topics they cover | Add to course |
 | Course | Topics with scores, material, mock exams, download | Practise |
 | Create | Exercises or mock exam, topics, files, types, difficulty, number or minutes; then the progress, or what is missing after a failure | Create |
-| Source page | The original page, with links back to its exercises | Ask about this page |
+| Source page | The original page | Ask about this page |
 | Ask | File selection by name only, conversation with numbered sources and quotes, saved answers | Send question |
 | Practice | One exercise at a time: multiple choice, number, text or code; then grade, solution and source | Check answer |
 | Mock exam | Time left, question overview, answers, a question before handing in; then the results | Hand in |

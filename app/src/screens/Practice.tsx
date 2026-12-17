@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   countingScore,
   parseNumber,
@@ -15,33 +15,7 @@ import { answerExercise, overrideScore, practiceOrder, reportExercise, selfGrade
 import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
-
-/** A practice session: its order and the attempt of each exercise, kept while the app is closed. */
-interface Session {
-  ids: string[];
-  attempts: Record<string, string>;
-}
-
-function sessionKey(courseId: string, setId: string | null) {
-  return `kazuguru-practice:${courseId}:${setId ?? 'all'}`;
-}
-
-function loadSession(key: string): Session | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveSession(key: string, session: Session) {
-  try {
-    localStorage.setItem(key, JSON.stringify(session));
-  } catch {
-    // Without storage the session lasts until the page is closed.
-  }
-}
+import { endSession, loadSession, saveSession, sessionKey, type PracticeSession as Session } from '../lib/practiceSession.ts';
 
 const LETTERS = 'ABCDEF';
 const pointsText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -96,12 +70,12 @@ export function Practice() {
         close={close}
         session={session}
         again={() => {
-          localStorage.removeItem(key);
+          endSession(key);
           setSession(null);
           go(1);
         }}
         onBack={() => {
-          localStorage.removeItem(key);
+          endSession(key);
           navigate(close);
         }}
       />
@@ -384,7 +358,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
   else if (attempt.feedback?.unreadable) heading = 'The AI could not read your photo';
   else if (attempt.self_score !== null && attempt.override_score === null) heading = 'Graded by you';
   else if (attempt.override_score !== null) heading = 'Points set by you';
-  else heading = server?.status === 'away' ? 'Compare with the model solution' : 'Grading your answer…';
+  else heading = server?.status === 'away' ? 'Compare with the solution' : 'Grading your answer…';
 
   return (
     <>
@@ -408,7 +382,6 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
 
         {graded && <Criteria attempt={attempt} />}
         {graded && attempt.feedback!.unsure && <p className="note">The AI is not sure about this grade. Check it, and change the points if needed.</p>}
-        {graded && exercise.type === 'open_text' && <p className="note">Graded on your reasoning, not on your opinion.</p>}
         {waiting && !needsOwnPoints && attempt.self_score === null && (
           <div className="section">
             <p className="note" role="status">
@@ -427,7 +400,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
 
         <div className="result-links">
           <div className="solution-row">
-            <span className="answer-heading">Model solution</span>
+            <span className="answer-heading">Solution</span>
             <button type="button" className="btn-link" aria-expanded={showSolution || needsOwnPoints} onClick={() => setShowSolution(!showSolution)}>
               {showSolution || needsOwnPoints ? 'Hide' : 'Show'}
             </button>
@@ -543,7 +516,7 @@ function Criteria({ attempt }: { attempt: Attempt }) {
   );
 }
 
-/** Offline, or without an AI grade: the user compares with the model solution and gives points. */
+/** Offline, or without an AI grade: the user compares with the solution and gives points. */
 function SelfGrade({ exercise, attemptId }: { exercise: Exercise; attemptId: string }) {
   const [points, setPoints] = useState<number[]>(() => exercise.rubric.map(() => 0));
   const total = points.reduce((a, b) => a + b, 0);
@@ -613,12 +586,18 @@ function Solution({ exercise }: { exercise: Exercise }) {
 
 function Sources({ exercise }: { exercise: Exercise }) {
   const pages = useSourcePages(exercise.source_page_ids);
+  const location = useLocation();
+  const back = { to: location.pathname + location.search, label: 'Back to the exercise' };
   if (!pages?.length) return null;
   return (
     <ul className="plain-list source-pages">
       {pages.map(({ page, material }) => (
         <li key={page.id}>
-          <Link to={`/courses/${exercise.course_id}/materials/${page.material_id}/pages/${page.page_number}`} className="source-page-link">
+          <Link
+            to={`/courses/${exercise.course_id}/materials/${page.material_id}/pages/${page.page_number}`}
+            state={{ back }}
+            className="source-page-link"
+          >
             <FileIcon />
             <span>
               {material?.name.replace(/\.[a-z0-9]+$/i, '') ?? 'Source'}, page {page.page_number}

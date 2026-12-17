@@ -42,9 +42,33 @@ test('points can be changed by hand, and a wrong exercise leaves practice (E7, E
   await expect(page.getByRole('button', { name: 'Reported as wrong' })).toBeDisabled();
   await page.getByRole('button', { name: 'Next exercise' }).click();
   await page.getByRole('link', { name: 'Close practice' }).click();
-  await page.evaluate(() => localStorage.clear());
-  await page.getByRole('button', { name: 'Practise' }).click();
+  await page.getByRole('button', { name: 'Start a new practice' }).click();
   await expect(page.getByText('1/1', { exact: true })).toBeVisible();
+});
+
+test('a practice that is not finished can be continued, and a source leads back to its exercise', async ({ page }) => {
+  test.setTimeout(120_000);
+  const courseId = await courseWithFiles(page, 'Statistics', [{ name: ASK_FILE, buffer: makePdf(askCoursePages()) }]);
+  await createSet(page, courseId, ['Multiple choice'], 3);
+  await page.getByRole('button', { name: 'Practise the 3' }).click();
+  await page.getByRole('group', { name: 'Answers' }).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Check answer' }).click();
+
+  // The source opens, and back leads to the exercise, not to the course.
+  await page.locator('.source-page-link').first().click();
+  await expect(page.getByRole('link', { name: 'Back to the exercise' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Exercises from this page' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to the exercise' }).click();
+  await expect(page.getByRole('heading', { name: 'Correct' })).toBeVisible();
+
+  // Leaving in the middle: the course offers to continue where it stopped.
+  await page.getByRole('button', { name: 'Next exercise' }).click();
+  await page.getByRole('link', { name: 'Close practice' }).click();
+  const resume = page.getByRole('button', { name: /Continue practice/ });
+  await expect(resume).toContainText('1 of 3 done');
+  await resume.click();
+  await expect(page.getByText('2/3', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check answer' })).toBeVisible();
 });
 
 test('an open answer is graded by the AI per criterion, also from a photo (E5, E6)', async ({ page }) => {
@@ -60,7 +84,6 @@ test('an open answer is graded by the AI per criterion, also from a photo (E5, E
   const criteria = page.getByRole('list', { name: 'Points per criterion' });
   await expect(criteria.getByRole('listitem')).toHaveCount(2);
   await expect(criteria).toContainText('“In my words');
-  await expect(page.getByText('Graded on your reasoning, not on your opinion.')).toBeVisible();
   await page.getByRole('button', { name: 'Next exercise' }).click();
 
   // E6: a photo of a handwritten answer.

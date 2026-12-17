@@ -1,0 +1,71 @@
+/**
+ * A practice session: its order of exercises and the attempt of each, kept on this device while
+ * the app is closed, so practice continues where it stopped.
+ */
+export interface PracticeSession {
+  ids: string[];
+  attempts: Record<string, string>;
+  /** Set when the session belongs to one set of exercises. */
+  setId?: string | null;
+  updatedAt?: string;
+}
+
+const PREFIX = 'kazuguru-practice:';
+
+export function sessionKey(courseId: string, setId: string | null): string {
+  return `${PREFIX}${courseId}:${setId ?? 'all'}`;
+}
+
+export function loadSession(key: string): PracticeSession | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as PracticeSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(key: string, session: PracticeSession): void {
+  try {
+    localStorage.setItem(key, JSON.stringify({ ...session, updatedAt: new Date().toISOString() }));
+  } catch {
+    // Without storage the session lasts until the page is closed.
+  }
+}
+
+export function endSession(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Nothing kept.
+  }
+}
+
+/** The latest practice of a course that is not finished, and where it continues. */
+export function unfinishedSession(courseId: string): { key: string; setId: string | null; done: number; total: number; next: number } | null {
+  let best: { key: string; session: PracticeSession } | null = null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(`${PREFIX}${courseId}:`)) continue;
+      const session = loadSession(key);
+      if (!session || session.ids.length === 0) continue;
+      const done = session.ids.filter((id) => session.attempts[id]).length;
+      if (done === 0 || done >= session.ids.length) continue;
+      if (!best || (session.updatedAt ?? '') > (best.session.updatedAt ?? '')) best = { key, session };
+    }
+  } catch {
+    return null;
+  }
+  if (!best) return null;
+  const { key, session } = best;
+  const setPart = key.slice(`${PREFIX}${courseId}:`.length);
+  const done = session.ids.filter((id) => session.attempts[id]).length;
+  return {
+    key,
+    setId: setPart === 'all' ? null : setPart,
+    done,
+    total: session.ids.length,
+    next: session.ids.findIndex((id) => !session.attempts[id]) + 1,
+  };
+}

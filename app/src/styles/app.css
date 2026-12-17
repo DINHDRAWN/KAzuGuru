@@ -2128,3 +2128,15 @@ li + li > .idea-row {
   justify-content: space-around;
   gap: 12px;
 }
+
+.btn-two-lines {
+  flex-direction: column;
+  gap: 0;
+  min-height: 56px;
+  padding: 6px 16px;
+}
+
+.btn-detail {
+  font: 500 13px/18px var(--font-mono);
+  opacity: 0.85;
+}
