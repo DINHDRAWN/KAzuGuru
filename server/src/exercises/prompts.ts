@@ -39,8 +39,9 @@ const TYPE_RULES: Record<ExerciseType, string> = {
     'multiple_choice: 4 options with exactly one correct, given by its index in correct_option (0 for the first). ' +
     'Wrong options must be plausible but clearly wrong according to the pages. Rubric: one criterion, 1 point.',
   numeric:
-    'numeric: a task with one numeric result, given in value, with tolerance (the largest accepted difference, for ' +
-    'example 0.01) and unit (or null). Rubric: one or two criteria, 1 to 3 points in all.',
+    'numeric: a calculation or estimate that the material teaches how to do, with one numeric result, given in value, ' +
+    'with tolerance (the largest accepted difference, for example 0.01) and unit (or null). Never a number to ' +
+    'remember, such as a count, a year or a size quoted from a source. Rubric: one or two criteria, 1 to 3 points in all.',
   open_text:
     'open_text: a question answered in a few sentences, with a model answer in model_answer and a rubric of 2 to 4 ' +
     'criteria. Where the material discusses values or ethics, it may be a case that asks for an argued position; then ' +
@@ -78,6 +79,10 @@ export function writeRequest(input: {
     system:
       'You write exercises for a student, using only the pages of their course material that are given. ' +
       'Every exercise must be answerable from these pages alone, and its solution must be correct according to them. ' +
+      'Exercises are about the subject the course teaches: its ideas, definitions, methods, arguments and how to apply ' +
+      'them. Never ask about how the course is run (dates, registration, exams, grading, bonus points, homework, ' +
+      'contacts, rooms) or about incidental details such as names of researchers, years or counts in a source. If the ' +
+      'given pages are only about such things, use those parts of them that teach the subject. ' +
       `Write exactly ${input.slots.length} exercises, with the types listed in <slots>, in that order ("any": choose ` +
       'the type that fits the material best). ' +
       'Give each a short title (one line) and the task. In source_pages, list the refs of the pages the exercise and ' +

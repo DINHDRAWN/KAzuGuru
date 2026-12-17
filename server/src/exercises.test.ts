@@ -8,6 +8,7 @@ import { FakeProvider } from './ai/fake.ts';
 import { AiRefusedError } from './ai/provider.ts';
 import type { WrittenExercise } from './exercises/prompts.ts';
 import { gradeFeedback, passesCheck, validateWritten } from './exercises/validate.ts';
+import { batchPages } from './exercises/create.ts';
 import { changeOf, createAccount, loginDevice, pull, push, testServer, type Device, type TestServer } from '../test/helpers.ts';
 
 let server: TestServer;
@@ -303,6 +304,20 @@ describe('E5, E6, E7, E8: attempts and grading', () => {
     const exercise = await openExercise();
     await attempt(exercise, { text: 'A very private answer about consent' });
     expect(server.logs()).not.toContain('private answer');
+  });
+});
+
+describe('pages for each batch', () => {
+  it('cover the whole material across the batches of a set, not only its first file', () => {
+    const pages = Array.from({ length: 200 }, (_, i) => ({ text: `page ${i} `.padEnd(1_500, 'x') }));
+    const seen = new Set<string>();
+    for (let b = 0; b < 12; b++) for (const p of batchPages(pages, b, 'set-1')) seen.add(p.text.slice(0, 9));
+    // 200 pages of 1,500 characters are 13 windows; 12 batches reach almost all of them.
+    expect(seen.size).toBeGreaterThan(150);
+    const first = batchPages(pages, 0, 'set-1');
+    expect(first.reduce((sum, p) => sum + p.text.length, 0)).toBeLessThanOrEqual(24_000);
+    expect(batchPages(pages, 0, 'set-1')).toEqual(first);
+    expect(batchPages(pages.slice(0, 5), 3, 'set-1')).toHaveLength(5);
   });
 });
 

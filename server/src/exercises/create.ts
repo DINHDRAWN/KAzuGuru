@@ -105,20 +105,45 @@ async function pagesFor(ctx: WorkContext, set: SetRow): Promise<(PageForExercise
   return rows.map((p, i) => ({ id: p.id, file: p.file, page_number: p.page_number, text: p.text.slice(0, PAGE_CHARS), ref: `P${i + 1}` }));
 }
 
-/** The pages for one batch: the next ones in turn, so a large set covers all of the material. */
-function batchPages<T extends { text: string }>(pages: T[], batch: number): T[] {
+/**
+ * The pages for one batch. Large material is cut into windows of neighbouring pages that fit one
+ * call; the windows are taken in a mixed order (fixed per set), so the batches of a set cover the
+ * whole material instead of only its first file.
+ */
+export function batchPages<T extends { text: string }>(pages: T[], batch: number, seed: string): T[] {
   const total = pages.reduce((sum, p) => sum + p.text.length, 0);
   if (total <= BATCH_CHARS) return pages;
-  const start = (batch * 7) % pages.length;
-  const chosen: T[] = [];
+  const windows: T[][] = [];
+  let current: T[] = [];
   let chars = 0;
-  for (let i = 0; i < pages.length && chars < BATCH_CHARS; i++) {
-    const page = pages[(start + i) % pages.length]!;
-    if (chosen.length > 0 && chars + page.text.length > BATCH_CHARS) continue;
-    chosen.push(page);
+  for (const page of pages) {
+    if (current.length > 0 && chars + page.text.length > BATCH_CHARS) {
+      windows.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(page);
     chars += page.text.length;
   }
-  return chosen;
+  if (current.length) windows.push(current);
+  return windows[mixed(windows.length, seed)[batch % windows.length]!]!;
+}
+
+/** 0 … n-1 in an order that depends only on the seed. */
+function mixed(n: number, seed: string): number[] {
+  let state = [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) || 1;
+  const next = () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 2 ** 32;
+  };
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const k = Math.floor(next() * (i + 1));
+    [order[i], order[k]] = [order[k]!, order[i]!];
+  }
+  return order;
 }
 
 export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutcome> {
@@ -154,7 +179,8 @@ export async function createSet(ctx: WorkContext, job: JobRow): Promise<JobOutco
     }
     const want = Math.min(BATCH, set.count - ready);
     const slots = Array.from({ length: want }, (_, i): ExerciseType | 'any' => (set!.types.length ? set!.types[(ready + i) % set!.types.length]! : 'any'));
-    const given = batchPages(pages, batch).map((p, i) => ({ ...p, ref: `P${i + 1}` }));
+    // Batches of an earlier run (before Stop or a failure) count too, so a retry reads other pages.
+    const given = batchPages(pages, Math.floor(set.written / BATCH) + batch, set.id).map((p, i) => ({ ...p, ref: `P${i + 1}` }));
     const refs = given.map((p) => p.ref);
     const avoid = (
       await ctx.db.query<{ prompt: string }>(
