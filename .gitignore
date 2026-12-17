@@ -16,3 +16,6 @@ slides/
 
 # Claude Code settings and logs stay on this computer.
 .claude/
+# Instructions for Claude, kept on this computer only.
+CLAUDE.md
+FIRST_PROMPT.md
