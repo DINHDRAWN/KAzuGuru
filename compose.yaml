@@ -49,6 +49,8 @@ services:
       AI_MODEL_MAIN: ${AI_MODEL_MAIN:-}
       AI_MONTHLY_LIMIT_EUR: ${AI_MONTHLY_LIMIT_EUR:-10}
       AI_USD_TO_EUR: ${AI_USD_TO_EUR:-1}
+      # Origins of the store apps; empty: the Android and iOS apps.
+      APP_ORIGINS: ${APP_ORIGINS:-}
     ports:
       # Only reachable from this machine. On the mini PC, Tailscale Serve makes it reachable
       # in the private network with HTTPS.

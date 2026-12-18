@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import fastifyCookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import type { DeviceKind, SessionInfo } from '@kazuguru/shared';
 import { deleteAccountRequestSchema, loginRequestSchema, pushRequestSchema, setupRequestSchema } from '@kazuguru/shared/schemas';
 import { logActivity } from './activity/log.ts';
@@ -88,11 +88,42 @@ export async function buildApp(
     reply.code(status).send({ error: status >= 500 ? 'server error' : 'bad request' });
   });
 
+  /**
+   * Milestone 8: the store apps call the server from their own origin. Only those origins may, and
+   * without cookies: the app sends its session token in the Authorization header.
+   */
+  const corsHeaders = (origin: string | undefined): Record<string, string> =>
+    origin && config.appOrigins.includes(origin)
+      ? {
+          'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+          'access-control-allow-headers': 'authorization, content-type, upload-offset, x-kazuguru-client',
+          'access-control-max-age': '600',
+          vary: 'Origin',
+        }
+      : {};
+
+  app.addHook('onRequest', async (req, reply) => {
+    const cors = corsHeaders(req.headers.origin);
+    if (Object.keys(cors).length) reply.headers(cors);
+    // A preflight asks only whether the app may call; it needs no login.
+    if (req.method === 'OPTIONS' && req.url.startsWith('/api/')) return reply.code(Object.keys(cors).length ? 204 : 404).send();
+  });
+
+  /** The session token: from the app's Authorization header, or from the browser's cookie. */
+  const tokenOf = (req: FastifyRequest): { token: string | undefined; fromApp: boolean } => {
+    const header = req.headers.authorization;
+    if (header?.startsWith('Bearer ')) return { token: header.slice(7).trim(), fromApp: true };
+    return { token: req.cookies[SESSION_COOKIE], fromApp: false };
+  };
+  /** The store app asks for its token in the answer to login, instead of a cookie. */
+  const isApp = (req: FastifyRequest) => req.headers['x-kazuguru-client'] === 'app';
+
   // The login is checked on every request (SPEC, Security).
   app.addHook('onRequest', async (req, reply) => {
     const path = req.url.split('?')[0]!;
     if (!path.startsWith('/api/') || PUBLIC.has(path)) return;
-    const token = req.cookies[SESSION_COOKIE];
+    const { token, fromApp } = tokenOf(req);
     const found = token
       ? await db.query<{ device_id: string; device_name: string; last_seen_at: string | null; user_id: string; login: string }>(
           `select d.id as device_id, d.name as device_name, d.last_seen_at, a.id as user_id, a.login
@@ -103,14 +134,14 @@ export async function buildApp(
       : null;
     const row = found?.rows[0];
     if (!row || !token) {
-      clearSessionCookie(reply);
+      if (!fromApp) clearSessionCookie(reply);
       return reply.code(401).send({ error: 'login required' });
     }
     req.session = { userId: row.user_id, login: row.login, deviceId: row.device_id, deviceName: row.device_name };
     if (!row.last_seen_at || Date.now() - Date.parse(row.last_seen_at) > 60_000) {
       await db.query('update devices set last_seen_at = now() where id = $1', [row.device_id]);
     }
-    setSessionCookie(reply, token);
+    if (!fromApp) setSessionCookie(reply, token);
   });
 
   // Called every few seconds by Docker; not worth a log line.
@@ -167,8 +198,9 @@ export async function buildApp(
     hub.notify(account.id);
     if (!token) return reply.code(401).send({ error: 'wrong login or password' });
 
-    setSessionCookie(reply, token);
     const info: SessionInfo = { account: { id: account.id, login: account.login }, device: { id: device.id, name } };
+    if (isApp(req)) return { ...info, token };
+    setSessionCookie(reply, token);
     return info;
   });
 
@@ -201,8 +233,9 @@ export async function buildApp(
     });
     if (!created) return reply.code(409).send({ error: 'account exists' });
     hub.notify(created.id);
-    setSessionCookie(reply, token);
     const info: SessionInfo = { account: { id: created.id, login }, device: { id: device.id, name: created.name } };
+    if (isApp(req)) return { ...info, token };
+    setSessionCookie(reply, token);
     return info;
   });
 
@@ -247,6 +280,7 @@ export async function buildApp(
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {
+      ...corsHeaders(req.headers.origin),
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
       connection: 'keep-alive',

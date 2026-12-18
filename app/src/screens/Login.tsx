@@ -3,8 +3,9 @@ import { MIN_PASSWORD_LENGTH } from '@kazuguru/shared';
 import { AlertIcon, EyeIcon, EyeOffIcon } from '../components/Icons.tsx';
 import { AccountExistsError, api, ServerAwayError, WrongLoginError } from '../sync/api.ts';
 import { sync, type SessionState } from '../sync/engine.ts';
+import { IS_APP, normalizeServerAddress, serverAddress, setServerAddress } from '../lib/client.ts';
 
-type LoginError = 'wrong' | 'away' | 'empty' | 'short' | 'mismatch' | 'exists';
+type LoginError = 'wrong' | 'away' | 'empty' | 'short' | 'mismatch' | 'exists' | 'server';
 
 const MESSAGES: Record<LoginError, string> = {
   wrong: 'Wrong login or password',
@@ -13,6 +14,7 @@ const MESSAGES: Record<LoginError, string> = {
   short: `Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`,
   mismatch: 'The two passwords are not the same.',
   exists: 'The account already exists. Log in with it.',
+  server: 'Enter the address of your KAzuGuru server, for example https://laptop.your-tailnet.ts.net.',
 };
 
 /**
@@ -27,11 +29,15 @@ export function Login({ session }: { session: SessionState }) {
   const [show, setShow] = useState(false);
   const [error, setError] = useState<LoginError | null>(null);
   const [busy, setBusy] = useState(false);
+  // The store app asks which server to use (milestone 8); in the browser, it is where the app came from.
+  const [server, setServer] = useState(serverAddress() ?? '');
+  const [checkedServer, setCheckedServer] = useState(serverAddress());
   const creating = mode === 'create';
 
   useEffect(() => {
     document.title = 'Log in · KAzuGuru';
     if (session.state !== 'none') return;
+    if (IS_APP && !checkedServer) return;
     let active = true;
     api
       .setupState()
@@ -44,9 +50,19 @@ export function Login({ session }: { session: SessionState }) {
     return () => {
       active = false;
     };
-  }, [session.state]);
+  }, [session.state, checkedServer]);
 
-  function fail(kind: LoginError, field: 'login' | 'password' | 'repeat' = 'password') {
+  /** The app: keep the address as entered, and see whether its account still has to be created. */
+  function applyServer(): boolean {
+    const address = normalizeServerAddress(server);
+    if (!address) return false;
+    setServer(address);
+    setServerAddress(address);
+    if (address !== checkedServer) setCheckedServer(address);
+    return true;
+  }
+
+  function fail(kind: LoginError, field: 'login' | 'password' | 'repeat' | 'server' = 'password') {
     setError(kind);
     document.getElementById(field)?.focus();
   }
@@ -54,6 +70,7 @@ export function Login({ session }: { session: SessionState }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (IS_APP && !applyServer()) return fail('server', 'server');
     if (!login.trim()) return fail('empty', 'login');
     if (!password) return fail('empty');
     if (creating && password.length < MIN_PASSWORD_LENGTH) return fail('short');
@@ -100,6 +117,32 @@ export function Login({ session }: { session: SessionState }) {
         </p>
       )}
       <form className="login-form" onSubmit={submit} noValidate>
+        {IS_APP && (
+          <div className="field">
+            <label htmlFor="server" className="field-label">
+              Server
+            </label>
+            <input
+              id="server"
+              className="input"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://laptop.your-tailnet.ts.net"
+              value={server}
+              aria-invalid={error === 'server' ? true : undefined}
+              aria-describedby="server-hint"
+              onChange={(e) => setServer(e.target.value)}
+              onBlur={() => server.trim() && applyServer()}
+            />
+            <div id="server-hint" className="hint">
+              The address of your KAzuGuru server in Tailscale. Tailscale must be on to log in.
+            </div>
+            {error === 'server' && <ErrorLine kind="server" />}
+          </div>
+        )}
         <div className="field">
           <label htmlFor="login" className="field-label">
             Login
@@ -144,7 +187,7 @@ export function Login({ session }: { session: SessionState }) {
               At least {MIN_PASSWORD_LENGTH} characters
             </div>
           )}
-          {error && !creating && <ErrorLine kind={error} />}
+          {error && error !== 'server' && !creating && <ErrorLine kind={error} />}
         </div>
         {creating && (
           <div className="field">
@@ -161,7 +204,7 @@ export function Login({ session }: { session: SessionState }) {
               aria-describedby={error ? 'login-error' : undefined}
               onChange={(e) => setRepeat(e.target.value)}
             />
-            {error && <ErrorLine kind={error} />}
+            {error && error !== 'server' && <ErrorLine kind={error} />}
           </div>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>

@@ -11,6 +11,8 @@
     "server/src/**/*.test.ts",
     "server/test",
     "e2e",
+    "scripts",
+    "app/capacitor.config.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]

@@ -46,6 +46,7 @@ export async function testServer(options: TestServerOptions = {}): Promise<TestS
     backupPassword: null,
     backupHour: 3,
     filesDir: options.filesDir ?? '/does-not-exist',
+    appOrigins: ['https://localhost', 'capacitor://localhost'],
     ai: {
       provider: 'fake',
       apiKey: null,

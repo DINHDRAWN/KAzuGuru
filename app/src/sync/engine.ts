@@ -1,4 +1,5 @@
 import { liveQuery } from 'dexie';
+import { apiFetch, IS_APP, setAppToken } from '../lib/client.ts';
 import { mergeRecords, PUSH_LIMIT, type PulledRecord, type SessionInfo, type SyncedRecord } from '@kazuguru/shared';
 import { logDeviceEvent, purgeOldActivity } from '../db/activity.ts';
 import { db, deviceId, getMeta, setMeta } from '../db/db.ts';
@@ -68,7 +69,7 @@ export class SyncEngine {
   private started = false;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private retryDelay = FIRST_RETRY_MS;
-  private events: EventSource | null = null;
+  private events: { close: () => void } | null = null;
   private eventsPausedUntil = 0;
   private uploading: Promise<void> | null = null;
   private uploadAgain = false;
@@ -230,16 +231,23 @@ export class SyncEngine {
   }
 
   private openEvents(): void {
-    if (this.events || document.visibilityState !== 'visible' || typeof EventSource === 'undefined') return;
+    if (this.events || document.visibilityState !== 'visible') return;
     if (Date.now() < this.eventsPausedUntil) return;
-    const events = new EventSource('/api/events');
-    events.addEventListener('change', () => void this.sync());
-    events.onerror = () => {
+    const failed = () => {
       // The next sync finds out whether the server is away; avoid reconnecting in a tight loop.
       this.closeEvents();
       this.eventsPausedUntil = Date.now() + 10_000;
       void this.sync();
     };
+    if (IS_APP) {
+      // The store app cannot send its token with EventSource, so it reads the stream itself.
+      this.events = readEvents(() => void this.sync(), failed);
+      return;
+    }
+    if (typeof EventSource === 'undefined') return;
+    const events = new EventSource('/api/events');
+    events.addEventListener('change', () => void this.sync());
+    events.onerror = failed;
     this.events = events;
   }
 
@@ -293,9 +301,43 @@ export class SyncEngine {
   }
 
   private async wipe(): Promise<void> {
+    setAppToken(null);
     await db.delete();
     window.location.replace('/');
   }
+}
+
+/** Server events for the store app: the same stream as EventSource, read with its token. */
+function readEvents(onChange: () => void, onError: () => void): { close: () => void } {
+  const controller = new AbortController();
+  let closed = false;
+  void (async () => {
+    try {
+      const response = await apiFetch('/api/events', { signal: controller.signal });
+      if (!response.ok || !response.body) throw new Error(`events ${response.status}`);
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let end;
+        while ((end = buffer.indexOf('\n\n')) >= 0) {
+          if (/^event: change$/m.test(buffer.slice(0, end))) onChange();
+          buffer = buffer.slice(end + 2);
+        }
+      }
+      throw new Error('events ended');
+    } catch {
+      if (!closed) onError();
+    }
+  })();
+  return {
+    close: () => {
+      closed = true;
+      controller.abort();
+    },
+  };
 }
 
 export const sync = new SyncEngine();

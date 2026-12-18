@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePageImage } from '../lib/pageImage.ts';
 import { Link, useLocation, useParams } from 'react-router';
 import { ChatIcon, LeftIcon, RightIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
@@ -14,6 +15,7 @@ export function SourcePage() {
   const material = useMaterial(materialId);
   const page = usePage(materialId, n);
   const [imageFailed, setImageFailed] = useState<string | null>(null);
+  const image = usePageImage(page?.has_image ? page.id : null);
   // Opened from an exercise: back leads there, not to the course.
   const from = (useLocation().state as { back?: { to: string; label: string } } | null)?.back ?? null;
 
@@ -53,16 +55,16 @@ export function SourcePage() {
       <article className="paper-page" aria-label={`${material.name}, page ${n}`}>
         {page === null ? (
           <p className="paper-page-note">This page is still being read.</p>
-        ) : page.has_image && imageFailed !== page.id ? (
+        ) : page.has_image && imageFailed !== page.id && !image.failed ? (
           <img
             className="paper-page-image"
-            src={`/api/pages/${page.id}/image`}
+            src={image.src ?? undefined}
             alt={page.text ? `Page ${n}: ${page.text.slice(0, 300)}` : `Page ${n}`}
             onError={() => setImageFailed(page.id)}
           />
         ) : (
           <>
-            {page.has_image && <p className="paper-page-note">The image of this page can be shown when your mini PC is reachable.</p>}
+            {page.has_image && <p className="paper-page-note">The image of this page can be shown when your server is reachable.</p>}
             <div className="paper-page-text">{page.text || 'This page has no text.'}</div>
           </>
         )}

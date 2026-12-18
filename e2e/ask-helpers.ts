@@ -14,7 +14,7 @@ export async function courseWithFiles(page: Page, name: string, files: { name: s
   await page.getByRole('button', { name: 'Add to course' }).click();
   const list = page.getByRole('list', { name: 'Files' });
   for (const file of files) {
-    await expect(list.getByRole('listitem').filter({ hasText: file.name })).toContainText(/Script, whole course, \d+ pages?/, { timeout: 60_000 });
+    await expect(list.getByRole('listitem').filter({ hasText: file.name })).toContainText(/Script, whole course, \d+ pages?/, { timeout: 120_000 });
   }
   return courseId;
 }

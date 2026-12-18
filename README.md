@@ -17,11 +17,11 @@ A private study app that answers questions from your own course files and create
 | 5. Exercises | Done: creating sets (written by the AI, rejected if incomplete, checked by a second call), Stop and "create the missing", practice of all four types with continuing where you stopped, grading on the device and by the AI, photos of handwritten answers, Make exercise from an answer, Download for offline. The 30-exercise quality check passed on 17 December 2026: 30 of 30 (Gemini, `gemini-3.5-flash-lite`, slides of the ethics and LLM courses), and again 30 of 30 after the prompt change that makes tasks state the scenario or claim they refer to |
 | 6. Mock exams | Done: planning an exam to minutes and points (following ticked old exams for style, never copying them), the timer that survives closing the app, autosave, mark for review, "Hand in now?" naming open and marked questions, handing in by itself when the time is up, results by topic, all answers, grading open answers yourself, Practise weak topics |
 | 7. Repetition | Done: due exercises worked out from attempts (1, 3, 7, 14, 30 days; never after the exam date), Home with the exercises due and the weakest topics, Start practice across courses, the number due per course, topic scores out of 100 |
-| 8. Store apps | Not started |
+| 8. Store apps | Android app built (Capacitor): the same app with its screens inside, a server address on the login screen, login by token. Waits for the check on your Android phone. The iPhone app needs a Mac and is put off |
 
 **Open:**
 - KAzuGuru runs on this laptop (decided December 2026); the mini PC and a second place for backups are put off. Backups are on the same disk for now, so a broken disk would lose them too. Moving to another machine later is a backup here and a restore there.
-- Milestone 8 needs a real iPhone and a real Android phone; an iOS build also needs a Mac with Xcode and an Apple developer account.
+- Milestone 8: the check on your Android phone. The iPhone app is put off: it needs a Mac with Xcode (and for more than 7 days on the phone, an Apple developer account).
 
 ## Needs
 
@@ -74,6 +74,16 @@ Two providers work, set with `AI_PROVIDER` in `.env`:
 3. `docker compose up -d` to start the server with it. Files that stopped can be tried again from the course's Material tab.
 
 **Gemini's free tier:** the free daily quota of `gemini-3.8-flash` is small (it ran out after about 15 calls in testing); `AI_MODEL_MAIN=gemini-3.5-flash-lite` gets more and passed the answer check. A question that would have to wait long for the quota gets an answer saying so, with Try again. When the rate limit or daily quota is reached for files, the work waits (at least a minute, as long as Google asks) and continues by itself; the file stays "processing". Google's terms for free use say that Google may use what is sent to improve its products and that people may read it. In the EU, Switzerland and the UK, the terms have said that the paid-service data protection applies to free use too; check the current terms before uploading material you do not want shared. The app counts Gemini costs at Google's paid prices even on the free tier, so the AI spending screen shows what the work would cost, not what is charged.
+
+### The Android app
+
+The store app for Android (milestone 8) is the same app with its screens inside, so it opens offline from the start. It talks to the server address you enter on its login screen and logs in with a token instead of a cookie; the server accepts calls only from the app's own origins (`APP_ORIGINS`, by default the Android and iOS apps).
+
+1. **Build, once per new version:** install Android Studio and let it download the standard SDK on its first start. Then `npm run android`. The app file is `data/KAzuGuru.apk`. (`npm run android:icons` renders the launcher icons and splash screens from `design/icons/icon.svg` again.)
+2. **Install:** copy `KAzuGuru.apk` to the phone (USB, "File transfer", into Downloads), open it in the Files app, and allow installing from that app when asked.
+3. **On the phone:** Tailscale on, with the same account. In KAzuGuru, enter the server address (for example `https://<computer>.<tailnet>.ts.net`, see "On the phone" above), your login and password.
+
+The server must be up to date for the app (`docker compose up -d --build`).
 
 ### Ask
 
@@ -128,6 +138,7 @@ The development server does not register the offline service worker. To try offl
 - `server/src/materials.test.ts`: uploads in pieces, matching only to the user's topics, continuing after a restart, topics added later, deleting, the limit with calls at the same time, page text kept from acting as instructions, waiting when the provider is busy, failing at once for a refused key.
 - **Milestone 4, "Done when":** `e2e/m4-done-when.spec.ts`, with the fake AI, through the app's screens: the 25 questions of `e2e/ask-course.ts`. Each of the 20 answerable ones shows a source on the right page whose quote is word for word on that page; the 5 others show "Your files do not answer this". A source opens its page with the passage highlighted. With the real AI: `npm run check:ask`.
 - **Milestone 5, "Done when" (offline half):** `e2e/m5-done-when.spec.ts`. A set of six is created, then the browser goes offline: multiple choice and numbers are graded on the device, an open answer is graded by hand, the app is closed and opened again in the middle, and once online the attempts reach the server and the AI grade follows.
+- **Milestone 8:** `e2e/m8-app.spec.ts` builds the web app in app mode and serves it from its own origin, like the Android app: it asks for the server address, logs in with a token (no cookie), sends a course across origins, gets a change from another device at once through the event stream, uploads a file and shows its page image with the token. `server/src/app-client.test.ts`: the token login, only the app's origins allowed, the browser login unchanged, no token in the log. The check on a real Android phone is by hand.
 - **Milestone 7, "Done when":** `shared/src/repetition.test.ts` checks the rule day by day: 1, 3, 7, 14 and 30 days, back to 1 day below 50%, the same interval at 50–79%, the day before the exam, nothing on the exam day, month ends and late answers. `e2e/m7-done-when.spec.ts` moves the browser's clock forward: answered exercises come back after 1 and then 3 days, on Home, in the course list and on the course, Start practice takes them up, and nothing is due on the exam day.
 - **Milestone 6, "Done when":** `e2e/m6-done-when.spec.ts`. An exam is created online, then everything happens offline: questions are answered, one is marked for review, the app is closed and opened again (answers and time are kept), "Hand in now?" names the open and the marked question, and the result shows by topic with the open answer waiting; back online, the AI grade follows. A second test fast-forwards the clock: the exam hands itself in when the time is up.
 - `e2e/m6-exams.spec.ts`: exam questions stay out of practice until the exam is taken; all answers; Practise weak topics; the last result on the course.

@@ -14,6 +14,11 @@ export interface Config {
   /** Hour of the nightly backup, in the server's time zone (TZ). */
   backupHour: number;
   ai: AiConfig;
+  /**
+   * Origins of the store apps (milestone 8), which call the server from inside the app. Only these
+   * may call it across origins; they log in with a token, not a cookie.
+   */
+  appOrigins: string[];
 }
 
 export interface AiConfig {
@@ -80,6 +85,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupRepository: env.BACKUP_REPOSITORY || null,
     backupPassword: env.BACKUP_PASSWORD || null,
     backupHour: Number(env.BACKUP_HOUR ?? 3),
+    appOrigins: (env.APP_ORIGINS || 'https://localhost,capacitor://localhost')
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
     ai: {
       provider,
       apiKey: env.AI_API_KEY || null,

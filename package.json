@@ -23,7 +23,9 @@
     "backup": "node server/src/cli/backup.ts",
     "test:server": "vitest run --project server",
     "check:ask": "node e2e/check-ask.ts",
-    "check:exercises": "node e2e/check-exercises.ts"
+    "check:exercises": "node e2e/check-exercises.ts",
+    "android": "node scripts/android-build.ts",
+    "android:icons": "node scripts/android-icons.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

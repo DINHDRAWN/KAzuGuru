@@ -1,3 +1,5 @@
+import { IS_APP } from './client.ts';
+
 /** The part of the router this needs: being told about every change of screen. */
 interface Navigations {
   subscribe(listener: (state: { navigation: { state: string } }) => void): unknown;
@@ -12,7 +14,8 @@ interface Navigations {
  * foreground.
  */
 export function keepAppUpdated(router: Navigations): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // The store app carries its own files and is updated through a new app version.
+  if (IS_APP || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
 
   let touched = false;

@@ -1,4 +1,5 @@
 import type { LoginRequest, OutboxEntry, PullResponse, PushResponse, SessionInfo } from '@kazuguru/shared';
+import { apiFetch, IS_APP, setAppToken } from '../lib/client.ts';
 
 /** The server could not be reached, or did not answer properly. */
 export class ServerAwayError extends Error {
@@ -44,8 +45,7 @@ const TIMEOUT_MS = 15_000;
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, {
-      credentials: 'same-origin',
+    response = await apiFetch(path, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
       ...init,
       headers: init.body ? { 'content-type': 'application/json', ...init.headers } : init.headers,
@@ -67,7 +67,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   async login(request: LoginRequest): Promise<SessionInfo> {
     try {
-      return await call<SessionInfo>('/api/login', { method: 'POST', body: JSON.stringify(request) });
+      // The store app gets its session token in the answer (milestone 8).
+      const info = await call<SessionInfo & { token?: string }>('/api/login', { method: 'POST', body: JSON.stringify(request) });
+      if (IS_APP) setAppToken(info.token ?? null);
+      return info;
     } catch (error) {
       if (error instanceof LoginRequiredError) throw new WrongLoginError();
       throw error;
@@ -76,9 +79,8 @@ export const api = {
   /** G1: whether the single account still has to be created. */
   setupState: () => call<{ accountExists: boolean }>('/api/setup'),
   async createAccount(request: LoginRequest): Promise<SessionInfo> {
-    const response = await fetch('/api/setup', {
+    const response = await apiFetch('/api/setup', {
       method: 'POST',
-      credentials: 'same-origin',
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(request),
@@ -87,7 +89,9 @@ export const api = {
     });
     if (response.status === 409) throw new AccountExistsError();
     if (!response.ok) throw new ServerAwayError(response.status >= 500 ? 'server error' : 'server not reachable');
-    return (await response.json()) as SessionInfo;
+    const info = (await response.json()) as SessionInfo & { token?: string };
+    if (IS_APP) setAppToken(info.token ?? null);
+    return info;
   },
   logout: () => call<{ ok: true }>('/api/logout', { method: 'POST', body: '{}' }),
   deleteAccount: (login: string) => call<{ ok: true }>('/api/account/delete', { method: 'POST', body: JSON.stringify({ login }) }),
@@ -113,9 +117,8 @@ export const api = {
   async uploadPhoto(attemptId: string, photo: Blob): Promise<boolean> {
     let response: Response;
     try {
-      response = await fetch(`/api/attempts/${attemptId}/photo`, {
+      response = await apiFetch(`/api/attempts/${attemptId}/photo`, {
         method: 'PUT',
-        credentials: 'same-origin',
         signal: AbortSignal.timeout(120_000),
         headers: { 'content-type': photo.type || 'image/jpeg' },
         body: photo,
@@ -132,9 +135,8 @@ export const api = {
   async uploadChunk(id: string, offset: number, chunk: Blob): Promise<{ received: number; complete: boolean }> {
     let response: Response;
     try {
-      response = await fetch(`/api/uploads/${id}`, {
+      response = await apiFetch(`/api/uploads/${id}`, {
         method: 'PUT',
-        credentials: 'same-origin',
         signal: AbortSignal.timeout(60_000),
         headers: { 'content-type': 'application/octet-stream', 'upload-offset': String(offset) },
         body: chunk,
@@ -157,9 +159,8 @@ export const api = {
   pushOnLeave(entries: OutboxEntry[]): void {
     const body = JSON.stringify({ entries: entries.map(({ seq: _seq, ...entry }) => entry) });
     if (body.length > 60_000) return;
-    fetch('/api/sync/push', {
+    apiFetch('/api/sync/push', {
       method: 'POST',
-      credentials: 'same-origin',
       keepalive: true,
       headers: { 'content-type': 'application/json' },
       body,

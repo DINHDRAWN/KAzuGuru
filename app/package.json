@@ -8,6 +8,8 @@
     "preview": "vite preview --port 4173 --strictPort"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "@fontsource/schibsted-grotesk": "^5.3.1",
     "@fontsource/spline-sans-mono": "^5.3.1",
     "@kazuguru/shared": "*",
@@ -18,6 +20,7 @@
     "react-router": "^8.5.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

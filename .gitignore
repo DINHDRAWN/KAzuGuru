@@ -19,3 +19,5 @@ slides/
 # Instructions for Claude, kept on this computer only.
 CLAUDE.md
 FIRST_PROMPT.md
+# The app-mode build for e2e/m8-app.spec.ts.
+app/dist-app/

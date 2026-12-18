@@ -1,4 +1,5 @@
 import { db, getMeta, setMeta } from '../db/db.ts';
+import { cachePageImage } from './pageImage.ts';
 
 /**
  * Download for offline (SPEC): exercises and page text are on the device through sync already;
@@ -6,7 +7,6 @@ import { db, getMeta, setMeta } from '../db/db.ts';
  * (vite.config.ts, "page-images"), so source pages open without the server too.
  */
 
-const CACHE = 'page-images';
 /** About this much per page image, for the size shown before a download. */
 export const BYTES_PER_PAGE = 150_000;
 
@@ -49,16 +49,10 @@ export async function freeSpace(): Promise<number | null> {
 /** Saves the page images that are not on the device yet. Errors (server away) stop it. */
 export async function downloadCourse(courseId: string, onProgress: (done: number, total: number) => void): Promise<void> {
   const ids = await coursePageImages(courseId);
-  const cache = 'caches' in globalThis ? await caches.open(CACHE) : null;
   let done = 0;
   onProgress(0, ids.length);
   for (const id of ids) {
-    const url = new URL(`/api/pages/${id}/image`, location.origin).href;
-    if (cache && !(await cache.match(url))) {
-      const response = await fetch(url, { credentials: 'same-origin' });
-      if (!response.ok) throw new Error(`page image ${response.status}`);
-      await cache.put(url, response);
-    }
+    await cachePageImage(id);
     onProgress(++done, ids.length);
   }
   await setMeta(KEY(courseId), { at: new Date().toISOString(), pages: ids.length, newestMaterial: await newestMaterial(courseId) } satisfies DownloadState);
