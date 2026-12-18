@@ -11,7 +11,7 @@ A private study app that answers questions from your own course files and create
 | Milestone | State |
 |---|---|
 | 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
-| 2. Account and sync | Built and tested on this laptop: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. **Still open:** the mini PC (Debian 12) with Tailscale, and the check on a real phone |
+| 2. Account and sync | Done, with this laptop as the server: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. Works on a real iPhone through Tailscale Serve (December 2026). **Still open:** moving the server to the mini PC, and a second place for backups |
 | 3. Material | Done: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
 | 4. Ask | Done: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI passed on 17 December 2026: 25 of 25 with Gemini (`gemini-3.5-flash-lite` for answers) |
 | 5. Exercises | Done: creating sets (written by the AI, rejected if incomplete, checked by a second call), Stop and "create the missing", practice of all four types with continuing where you stopped, grading on the device and by the AI, photos of handwritten answers, Make exercise from an answer, Download for offline. The 30-exercise quality check passed on 17 December 2026: 30 of 30 (Gemini, `gemini-3.5-flash-lite`, slides of the ethics and LLM courses), and again 30 of 30 after the prompt change that makes tasks state the scenario or claim they refer to |
@@ -21,7 +21,7 @@ A private study app that answers questions from your own course files and create
 
 **Open:**
 - Milestone 7 waits for your confirmation.
-- Milestone 2, put off: the mini PC (Debian 12) with Tailscale Serve for HTTPS, the backup location, and the check on a real phone. Until then KAzuGuru runs only on this computer.
+- The mini PC (Debian 12): KAzuGuru runs on this laptop for now, so the phone syncs only while the laptop is on. Moving it is a backup here and a restore there. A second place for backups is not chosen yet.
 - Milestone 8 needs a real iPhone and a real Android phone; an iOS build also needs a Mac with Xcode and an Apple developer account.
 
 ## Needs
@@ -51,7 +51,13 @@ All commands run in this folder.
 
 Backups are encrypted with restic and kept as 7 daily, 4 weekly and 12 monthly copies in `BACKUP_DIR` (default `backups/`). Every backup, and every failed one, appears under Settings › Activity. Backups and restores take turns; a backup interrupted by a power cut does not block the next one. Use only the commands above on the backup repository: a backup clears every restic lock it finds, so a restic command run by hand at the same moment could be disturbed.
 
-A phone cannot use this yet: it needs HTTPS, which Tailscale Serve on the mini PC provides (next step of milestone 2).
+**On the phone** (through Tailscale, which gives the private HTTPS address the app needs to install and work offline):
+
+1. Install Tailscale on this computer and on the phone, with the same account. In the Tailscale admin console, switch on MagicDNS and HTTPS Certificates.
+2. On this computer: `tailscale serve --bg 3000`. It prints the address, for example `https://<computer>.<tailnet>.ts.net`. The setting stays across restarts.
+3. On the phone, with Tailscale on: open that address (on iPhone in Safari), log in, and add it to the Home Screen. Open KAzuGuru from its icon from then on.
+
+The phone syncs while this computer is on, awake and running Docker and Tailscale; in between it works offline. At home, Tailscale connects the phone directly through the Wi-Fi.
 
 ### The AI
 
