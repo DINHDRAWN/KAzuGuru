@@ -14,7 +14,7 @@ const MESSAGES: Record<LoginError, string> = {
   short: `Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`,
   mismatch: 'The two passwords are not the same.',
   exists: 'The account already exists. Log in with it.',
-  server: 'Enter the address of your KAzuGuru server, for example https://laptop.your-tailnet.ts.net.',
+  server: 'Enter the address of your KAzuGuru server.',
 };
 
 /**
@@ -130,16 +130,11 @@ export function Login({ session }: { session: SessionState }) {
               autoComplete="url"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="https://laptop.your-tailnet.ts.net"
               value={server}
               aria-invalid={error === 'server' ? true : undefined}
-              aria-describedby="server-hint"
               onChange={(e) => setServer(e.target.value)}
               onBlur={() => server.trim() && applyServer()}
             />
-            <div id="server-hint" className="hint">
-              The address of your KAzuGuru server in Tailscale. Tailscale must be on to log in.
-            </div>
             {error === 'server' && <ErrorLine kind="server" />}
           </div>
         )}
