@@ -79,7 +79,7 @@ export class Ai {
     if (!provider) throw new AiNotSetUpError();
     const model = provider.modelId(request.role);
     if (!hasPrice(model)) {
-      throw new AiNotSetUpError(`The AI model ${model} has no price in the app, so it is not used. Choose another model on the mini PC.`);
+      throw new AiNotSetUpError(`The AI model ${model} has no price in the app, so it is not used. Choose another model on your server.`);
     }
     const reservation = maxCostEur(model, request, this.config.usdToEur);
     const usageId = await this.reserve(userId, purpose, model, reservation);

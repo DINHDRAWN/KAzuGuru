@@ -44,7 +44,7 @@ export class AiRefusedError extends Error {
 
 /** No API key on the server yet, or a model the app has no price for. */
 export class AiNotSetUpError extends Error {
-  constructor(message = 'The AI is not set up yet. Add an API key on the mini PC.') {
+  constructor(message = 'The AI is not set up yet. Add an API key on your server.') {
     super(message);
     this.name = 'AiNotSetUpError';
   }
@@ -53,7 +53,7 @@ export class AiNotSetUpError extends Error {
 /** The provider turned down the key or the account: wrong key, no credit left, or not offered here. */
 export class AiAccountError extends Error {
   constructor() {
-    super('The AI provider refused the API key or the account. Check both on the mini PC.');
+    super('The AI provider refused the API key or the account. Check both on your server.');
     this.name = 'AiAccountError';
   }
 }

@@ -48,7 +48,7 @@ test.describe('log in', () => {
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('alert')).toHaveText('Wrong login or password');
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText('Forgotten? Set a new password on your mini PC.')).toBeVisible();
+    await expect(page.getByText('Forgotten? Set a new password on your server.')).toBeVisible();
 
     await logIn(page, account);
     await page.goto('/settings/activity');

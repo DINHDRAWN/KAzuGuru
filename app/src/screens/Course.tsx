@@ -347,7 +347,7 @@ function MaterialTab({ course, topics, materials }: { course: CourseRecord; topi
       <Sheet
         open={toDelete !== null}
         title={`Delete ${toDelete?.name ?? ''}?`}
-        text="The file and its pages are removed from the mini PC and every device."
+        text="The file and its pages are removed from your server and every device."
         onClose={() => setToDelete(null)}
       >
         <button type="button" className="btn btn-primary" autoFocus onClick={() => setToDelete(null)}>

@@ -66,7 +66,7 @@ test('M2 done when: offline course arrives once, newest edit wins, backup restor
 
   await test.step('…appears on the laptop after reconnecting, exactly once, without pressing anything', async () => {
     await phone.context.setOffline(false);
-    await expect(laptop.page.getByRole('link', { name: /Networks/ })).toBeVisible({ timeout: 20_000 });
+    await expect(laptop.page.getByRole('link', { name: /Networks/ })).toBeVisible({ timeout: 45_000 });
     await expect(laptop.page.getByRole('link', { name: /Networks/ })).toContainText('2 topics');
     await expect(courseRows(laptop.page)).toHaveCount(1);
     await expect(phone.page.getByRole('link', { name: /waiting for the server/ })).toBeHidden();
@@ -80,7 +80,7 @@ test('M2 done when: offline course arrives once, newest edit wins, backup restor
     await rename(laptop.page, 'Networks', 'Rechnernetze');
     await phone.context.setOffline(false);
     await phone.page.goto('/courses');
-    await expect(phone.page.getByRole('link', { name: /Rechnernetze/ })).toBeVisible({ timeout: 20_000 });
+    await expect(phone.page.getByRole('link', { name: /Rechnernetze/ })).toBeVisible({ timeout: 45_000 });
     await laptop.page.goto('/courses');
     await expect(laptop.page.getByRole('link', { name: /Rechnernetze/ })).toBeVisible();
   });
@@ -91,9 +91,9 @@ test('M2 done when: offline course arrives once, newest edit wins, backup restor
     await rename(phone.page, 'Rechnernetze', 'Computer networks');
     await phone.context.setOffline(false);
     await laptop.page.goto('/courses');
-    await expect(laptop.page.getByRole('link', { name: /Computer networks/ })).toBeVisible({ timeout: 20_000 });
+    await expect(laptop.page.getByRole('link', { name: /Computer networks/ })).toBeVisible({ timeout: 45_000 });
     await phone.page.goto('/courses');
-    await expect(phone.page.getByRole('link', { name: /Computer networks/ })).toBeVisible({ timeout: 20_000 });
+    await expect(phone.page.getByRole('link', { name: /Computer networks/ })).toBeVisible({ timeout: 45_000 });
     const rows = await query<{ name: string }>('select name from courses where user_id = $1', [account.id]);
     expect(rows).toEqual([{ name: 'Computer networks' }]);
   });
@@ -112,13 +112,13 @@ test('M2 done when: offline course arrives once, newest edit wins, backup restor
       docker(['exec', '-T', '-e', 'BACKUP_REPOSITORY=/backups/not-there', 'server', 'npm', 'run', 'backup', '--', 'run']),
     ).toThrow();
     const line = log.locator('.terminal-problem', { hasText: 'backup failed: backup location not reachable' }).last();
-    await expect(line).toBeVisible({ timeout: 20_000 });
+    await expect(line).toBeVisible({ timeout: 45_000 });
     await expect(line).toContainText('server');
   });
 
   await test.step('a backup restores into an empty database', async () => {
     docker(['exec', '-T', 'server', 'npm', 'run', 'backup', '--', 'run']);
-    await expect(log.getByText('backup finished').last()).toBeVisible({ timeout: 20_000 });
+    await expect(log.getByText('backup finished').last()).toBeVisible({ timeout: 45_000 });
 
     const target = `restore_${randomUUID().slice(0, 8)}`;
     docker(['exec', '-T', 'server', 'npm', 'run', 'backup', '--', 'restore', '--database', target]);

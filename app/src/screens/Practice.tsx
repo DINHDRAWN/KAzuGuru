@@ -323,7 +323,7 @@ function Result(props: { exercise: Exercise; attemptId: string; onNext: () => vo
         )}
         {waiting && attempt.feedback?.error && <p className="error-text">{attempt.feedback.error}</p>}
         {waiting && attempt.self_score !== null && (
-          <p className="note">The AI grade follows when your mini PC is reachable, and then counts.</p>
+          <p className="note">The AI grade follows when your server is reachable, and then counts.</p>
         )}
         {needsOwnPoints && <SelfGrade exercise={exercise} attemptId={attempt.id} />}
 

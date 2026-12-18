@@ -107,7 +107,7 @@ export function SetProgress() {
           <p className="note">
             {set.status === 'waiting_for_budget'
               ? 'Waiting: the monthly AI limit is reached. It continues with a higher limit under Settings › AI spending, or next month.'
-              : 'You can close the app. Your mini PC keeps working.'}
+              : 'You can close the app. Your server keeps working.'}
           </p>
         </>
       )}

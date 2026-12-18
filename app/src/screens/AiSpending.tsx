@@ -52,7 +52,7 @@ export function AiSpending() {
     <SubScreen title="AI spending" back={{ to: '/settings', label: 'Back to settings' }}>
       <h1 className="subpage-title">AI spending</h1>
       {budget === null ? (
-        <div className="empty-card">The spending appears here after the first connection to your mini PC.</div>
+        <div className="empty-card">The spending appears here after the first connection to your server.</div>
       ) : (
         <>
           <section className="spending" aria-label="This month">

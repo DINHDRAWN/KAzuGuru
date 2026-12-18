@@ -53,7 +53,7 @@ export function DownloadRow({ course, exercises }: { course: Course; exercises: 
       }
       await downloadCourse(course.id, (done, total) => setProgress({ done, total }));
     } catch {
-      showNote('The download stopped: your mini PC could not be reached. Try again when you are online.');
+      showNote('The download stopped: your server could not be reached. Try again when you are online.');
     } finally {
       setProgress(null);
     }

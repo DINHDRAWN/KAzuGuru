@@ -206,7 +206,7 @@ export function Login({ session }: { session: SessionState }) {
           {creating ? (busy ? 'Creating…' : 'Create account') : busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
-      {error === 'wrong' && <p className="login-note">Forgotten? Set a new password on your mini PC.</p>}
+      {error === 'wrong' && <p className="login-note">Forgotten? Set a new password on your server.</p>}
     </main>
   );
 }

@@ -117,8 +117,8 @@ function LogoutSheet(props: { open: boolean; waiting: number; kind: string; onCl
       title={waiting > 0 ? `Log out with ${changes} not sent?` : 'Log out?'}
       text={
         waiting > 0
-          ? `${waiting === 1 ? 'It has' : 'They have'} not reached the server yet and will be lost. Everything else stays on your mini PC.`
-          : `KAzuGuru's data is removed from this ${kind}. It stays on your mini PC.`
+          ? `${waiting === 1 ? 'It has' : 'They have'} not reached the server yet and will be lost. Everything else stays on your server.`
+          : `KAzuGuru's data is removed from this ${kind}. It stays on your server.`
       }
       onClose={props.onClose}
     >
@@ -154,7 +154,7 @@ function DeleteAccountSheet(props: { open: boolean; login: string; onClose: () =
     <Sheet
       open={props.open}
       title="Delete your account and all data?"
-      text="Courses, topics and the activity log are deleted on the mini PC and on this device. This cannot be undone."
+      text="Courses, topics and the activity log are deleted on your server and on this device. This cannot be undone."
       onClose={() => {
         setTyped('');
         setError('');

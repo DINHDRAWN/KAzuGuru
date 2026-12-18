@@ -24,9 +24,9 @@ export function LaterNote({ note, id }: { note: string; id?: string }) {
 
 export const LATER = {
   practise: 'No exercises yet. Tap Create to make some from your files.',
-  downloadNeedsServer: 'Downloading needs a connection to your mini PC. Try again when you are online.',
+  downloadNeedsServer: 'Downloading needs a connection to your server. Try again when you are online.',
   /** SPEC, Offline use: a button that needs internet explains why it is not available. */
-  needsServer: 'Adding material needs a connection to your mini PC. Try again when you are online.',
-  createNeedsServer: 'Creating exercises needs a connection to your mini PC. Exercises already here can be practised without it.',
-  askNeedsServer: 'Asking a new question needs a connection to your mini PC. Saved answers can be read without it.',
+  needsServer: 'Adding material needs a connection to your server. Try again when you are online.',
+  createNeedsServer: 'Creating exercises needs a connection to your server. Exercises already here can be practised without it.',
+  askNeedsServer: 'Asking a new question needs a connection to your server. Saved answers can be read without it.',
 } as const;

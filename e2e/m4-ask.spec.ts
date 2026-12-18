@@ -71,7 +71,7 @@ test('saves answers, which can be read offline with the passage highlighted (A2,
   await expect(async () => {
     await page.getByLabel('Your question').fill('What is a box plot?');
     await page.getByRole('button', { name: 'Send question' }).click();
-    await expect(page.getByText(/Asking a new question needs a connection to your mini PC/)).toBeVisible({ timeout: 1_000 });
+    await expect(page.getByText(/Asking a new question needs a connection to your server/)).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
 
   // The saved answer, its sources and the page are on this device.

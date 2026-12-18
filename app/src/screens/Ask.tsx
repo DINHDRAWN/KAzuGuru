@@ -280,7 +280,7 @@ function Conversation(props: {
               />
             ) : (
               <p className="ask-thinking" role="status">
-                {props.waiting ? 'Waiting for your mini PC. The question is sent when it is reachable.' : 'Looking through your files…'}
+                {props.waiting ? 'Waiting for your server. The question is sent when it is reachable.' : 'Looking through your files…'}
               </p>
             )}
           </div>
