@@ -1,14 +1,16 @@
-import { Capacitor } from '@capacitor/core';
-
 /**
  * How the app reaches the server. In the browser, the app comes from the server itself, so it
  * calls `/api/...` with its login cookie. The store app (milestone 8) carries its screens inside;
  * it calls the server address entered at login, with a session token instead of a cookie.
  */
 
-/** True in the store app. (VITE_APP_MODE=app builds the web app the same way, for tests.) */
+/**
+ * True in the store app: its native shell (Capacitor, in the kazuguru-android repository) marks
+ * the page with window.Capacitor. VITE_APP_MODE=app builds the web app the same way, for tests.
+ */
 export const IS_APP =
-  Capacitor.isNativePlatform() || (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_APP_MODE === 'app';
+  (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true ||
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_APP_MODE === 'app';
 
 const SERVER_KEY = 'kazuguru-server';
 const TOKEN_KEY = 'kazuguru-token';

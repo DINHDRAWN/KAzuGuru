@@ -2,5 +2,3 @@
 *.png binary
 *.woff2 binary
 *.zip binary
-# Windows batch files keep Windows line endings.
-*.bat text eol=crlf

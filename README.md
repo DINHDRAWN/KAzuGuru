@@ -17,7 +17,7 @@ A private study app that answers questions from your own course files and create
 | 5. Exercises | Done: creating sets (written by the AI, rejected if incomplete, checked by a second call), Stop and "create the missing", practice of all four types with continuing where you stopped, grading on the device and by the AI, photos of handwritten answers, Make exercise from an answer, Download for offline. The 30-exercise quality check passed on 17 December 2026: 30 of 30 (Gemini, `gemini-3.5-flash-lite`, slides of the ethics and LLM courses), and again 30 of 30 after the prompt change that makes tasks state the scenario or claim they refer to |
 | 6. Mock exams | Done: planning an exam to minutes and points (following ticked old exams for style, never copying them), the timer that survives closing the app, autosave, mark for review, "Hand in now?" naming open and marked questions, handing in by itself when the time is up, results by topic, all answers, grading open answers yourself, Practise weak topics |
 | 7. Repetition | Done: due exercises worked out from attempts (1, 3, 7, 14, 30 days; never after the exam date), Home with the exercises due and the weakest topics, Start practice across courses, the number due per course, topic scores out of 100 |
-| 8. Store apps | Android app built (Capacitor): the same app with its screens inside, a server address on the login screen, login by token. Waits for the check on your Android phone. The iPhone app needs a Mac and is put off |
+| 8. Store apps | Android app built (Capacitor, in the repository `kazuguru-android`): a server address on the login screen and login by token in this project. Waits for the check on your Android phone. The iPhone app needs a Mac and is put off |
 
 **Open:**
 - KAzuGuru runs on this laptop (decided December 2026); the mini PC and a second place for backups are put off. Backups are on the same disk for now, so a broken disk would lose them too. Moving to another machine later is a backup here and a restore there.
@@ -77,13 +77,7 @@ Two providers work, set with `AI_PROVIDER` in `.env`:
 
 ### The Android app
 
-The store app for Android (milestone 8) is the same app with its screens inside, so it opens offline from the start. It talks to the server address you enter on its login screen and logs in with a token instead of a cookie; the server accepts calls only from the app's own origins (`APP_ORIGINS`, by default the Android and iOS apps).
-
-1. **Build, once per new version:** install Android Studio and let it download the standard SDK on its first start. Then `npm run android`. The app file is `data/KAzuGuru.apk`. (`npm run android:icons` renders the launcher icons and splash screens from `design/icons/icon.svg` again.)
-2. **Install:** copy `KAzuGuru.apk` to the phone (USB, "File transfer", into Downloads), open it in the Files app, and allow installing from that app when asked.
-3. **On the phone:** Tailscale on, with the same account. In KAzuGuru, enter the server address (for example `https://<computer>.<tailnet>.ts.net`, see "On the phone" above), your login and password.
-
-The server must be up to date for the app (`docker compose up -d --build`).
+The Android app is in its own repository, `kazuguru-android`, next to this folder. It is this web app with Capacitor: its screens inside, so it opens offline from the start. This project has what the app needs from the app and server: the server address on the login screen and the login by token, both only in the app (`app/src/lib/client.ts`), and the server allowing calls from the app's own origins (`APP_ORIGINS`, by default the Android and iOS apps). The server must be up to date for the app (`docker compose up -d --build`).
 
 ### Ask
 
