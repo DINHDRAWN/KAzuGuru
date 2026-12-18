@@ -77,10 +77,15 @@ a {
 
 /* ---------- Screens ---------- */
 
+/*
+ * The page uses the whole screen (viewport-fit=cover): on phones, the top keeps clear of the
+ * status bar and notch. The inset is 0 where nothing covers the page.
+ */
 .screen {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .screen-main {
@@ -848,6 +853,7 @@ a {
 .login-screen {
   min-height: 100dvh;
   padding: 20px;
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -952,6 +958,7 @@ a {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .terminal-header {
