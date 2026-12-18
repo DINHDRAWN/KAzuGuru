@@ -11,17 +11,16 @@ A private study app that answers questions from your own course files and create
 | Milestone | State |
 |---|---|
 | 1. Offline shell | Done: installable app with icon, dark theme, Home, Courses and Settings, local database, courses and topics |
-| 2. Account and sync | Done, with this laptop as the server: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. Works on a real iPhone through Tailscale Serve (December 2026). **Still open:** moving the server to the mini PC, and a second place for backups |
+| 2. Account and sync | Done, with this laptop as the server: server and database in Docker, login, automatic sync, activity log, nightly backup, export, account deletion. Works on a real iPhone through Tailscale Serve (December 2026). The server runs on this laptop by decision (December 2026); the mini PC is put off |
 | 3. Material | Done: upload that resumes, page text with Poppler, the AI reads pages with little text and matches pages to your topics, source page view, AI provider layer, monthly limit and the AI spending screen. Real AI use needs an API key (below) |
 | 4. Ask | Done: answers only from the ticked files, a numbered source after every statement, quotes checked on the server, "Your files do not answer this", follow-up questions, saved answers readable offline. The check with the real AI passed on 17 December 2026: 25 of 25 with Gemini (`gemini-3.5-flash-lite` for answers) |
 | 5. Exercises | Done: creating sets (written by the AI, rejected if incomplete, checked by a second call), Stop and "create the missing", practice of all four types with continuing where you stopped, grading on the device and by the AI, photos of handwritten answers, Make exercise from an answer, Download for offline. The 30-exercise quality check passed on 17 December 2026: 30 of 30 (Gemini, `gemini-3.5-flash-lite`, slides of the ethics and LLM courses), and again 30 of 30 after the prompt change that makes tasks state the scenario or claim they refer to |
 | 6. Mock exams | Done: planning an exam to minutes and points (following ticked old exams for style, never copying them), the timer that survives closing the app, autosave, mark for review, "Hand in now?" naming open and marked questions, handing in by itself when the time is up, results by topic, all answers, grading open answers yourself, Practise weak topics |
-| 7. Repetition | Built and tested: due exercises worked out from attempts (1, 3, 7, 14, 30 days; never after the exam date), Home with the exercises due and the weakest topics, Start practice across courses, the number due per course, topic scores out of 100 |
+| 7. Repetition | Done: due exercises worked out from attempts (1, 3, 7, 14, 30 days; never after the exam date), Home with the exercises due and the weakest topics, Start practice across courses, the number due per course, topic scores out of 100 |
 | 8. Store apps | Not started |
 
 **Open:**
-- Milestone 7 waits for your confirmation.
-- The mini PC (Debian 12): KAzuGuru runs on this laptop for now, so the phone syncs only while the laptop is on. Moving it is a backup here and a restore there. A second place for backups is not chosen yet.
+- KAzuGuru runs on this laptop (decided December 2026); the mini PC and a second place for backups are put off. Backups are on the same disk for now, so a broken disk would lose them too. Moving to another machine later is a backup here and a restore there.
 - Milestone 8 needs a real iPhone and a real Android phone; an iOS build also needs a Mac with Xcode and an Apple developer account.
 
 ## Needs
