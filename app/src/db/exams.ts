@@ -156,6 +156,7 @@ export function answered(answer: AttemptAnswer | undefined): boolean {
   if ('choice' in answer) return true;
   if ('value' in answer) return answer.value !== null;
   if ('text' in answer) return answer.text.trim() !== '';
+  if ('knew' in answer) return true;
   return answer.code.trim() !== '';
 }
 

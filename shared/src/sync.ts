@@ -83,8 +83,8 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   exercise_sets: ['created_at', 'course_id', 'kind', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id'],
   exams: ['server only'],
   exam_runs: ['created_at', 'exam_id', 'course_id', 'started_at', 'draft_answers'],
-  // Exercises are written by the server only.
-  exercises: ['server only'],
+  // The AI's exercises are written by the server; a device makes only flashcards (S7).
+  exercises: ['created_at', 'course_id', 'set_id', 'topic_id', 'type', 'difficulty', 'prompt', 'options', 'solution', 'rubric', 'points', 'source_page_ids', 'status'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'grading_status', 'max_points'],
   // Summaries are written by the server only (S1).
   summaries: ['server only'],

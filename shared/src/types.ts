@@ -167,8 +167,10 @@ export interface Message extends SyncedRecord {
 export const QUESTION_MAX_LENGTH = 2000;
 
 /** E2: the kinds of exercise. */
+/** The types the AI writes. */
 export const EXERCISE_TYPES = ['multiple_choice', 'numeric', 'open_text', 'code'] as const;
-export type ExerciseType = (typeof EXERCISE_TYPES)[number];
+/** E2, S7: flashcards are made on the device from a summary's terms, never by the AI. */
+export type ExerciseType = (typeof EXERCISE_TYPES)[number] | 'flashcard';
 
 export const DIFFICULTIES = ['easy', 'exam', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -235,6 +237,17 @@ export interface TextSolution {
   language?: string | null;
 }
 
+/** S7: a flashcard's back: the definition, and where it comes from. */
+export interface FlashcardSolution {
+  definition: string;
+  explanation: string;
+  /** The summary and its section, shown above the card. */
+  summary_title: string;
+  section: string;
+  /** The quote of its source, on the page in source_page_ids. */
+  quote: string;
+}
+
 export interface RubricItem {
   points: number;
   criterion: string;
@@ -251,7 +264,7 @@ export interface Exercise extends SyncedRecord {
   prompt: string;
   /** Multiple choice only. */
   options: string[] | null;
-  solution: MultipleChoiceSolution | NumericSolution | TextSolution;
+  solution: MultipleChoiceSolution | NumericSolution | TextSolution | FlashcardSolution;
   rubric: RubricItem[];
   points: number;
   source_page_ids: string[];
@@ -264,7 +277,9 @@ export type AttemptAnswer =
   | { choice: number }
   | { value: number | null; working: string }
   | { text: string }
-  | { code: string };
+  | { code: string }
+  /** E2: a flashcard, graded by the user: "Knew it" or "Not yet". */
+  | { knew: boolean };
 
 export type GradingStatus = 'graded_on_device' | 'self_graded' | 'waiting_for_ai' | 'graded_by_ai';
 

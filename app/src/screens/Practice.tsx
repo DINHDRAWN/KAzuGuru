@@ -18,6 +18,7 @@ import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { CameraIcon, CodeEditor, PhotoPreview } from '../components/AnswerEditor.tsx';
+import { Flashcard } from '../components/Flashcard.tsx';
 import { endSession, loadSession, saveSession, sessionKey, type PracticeSession as Session } from '../lib/practiceSession.ts';
 
 const LETTERS = 'ABCDEF';
@@ -107,6 +108,24 @@ export function Practice() {
     saveSession(key, next);
     setSession(next);
   };
+
+  if (exercise.type === 'flashcard') {
+    // E2, S7: graded by the user at once; then the next card.
+    return (
+      <PracticeFrame close={close} progress={(n - 1) / total} label={`${n}/${total}`}>
+        <Flashcard
+          key={exercise.id}
+          exercise={exercise}
+          answered={Boolean(attemptId)}
+          onGraded={(id) => {
+            onAnswered(id);
+            go(n + 1);
+          }}
+          onNext={() => go(n + 1)}
+        />
+      </PracticeFrame>
+    );
+  }
 
   return (
     <PracticeFrame close={close} progress={(n - 1) / total} label={`${n}/${total}`}>

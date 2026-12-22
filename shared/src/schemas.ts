@@ -24,7 +24,11 @@ const attemptAnswer = z.union([
   z.object({ value: z.number().finite().nullable(), working: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
   z.object({ text: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
   z.object({ code: z.string().max(ANSWER_MAX_LENGTH) }).strict(),
+  z.object({ knew: z.boolean() }).strict(),
 ]);
+
+/** S7: at most this many flashcards in one set. */
+export const MAX_FLASHCARDS = 2_000;
 
 /** For each table: the fields a device may set, and their checks. */
 export const WRITABLE_FIELDS = {
@@ -104,7 +108,7 @@ export const WRITABLE_FIELDS = {
       material_ids: z.array(z.uuid()).min(1).max(200),
       types: z.array(z.enum(EXERCISE_TYPES)).max(EXERCISE_TYPES.length),
       difficulty: z.enum(DIFFICULTIES),
-      count: z.number().int().min(1).max(MAX_SET_SIZE),
+      count: z.number().int().min(1).max(MAX_FLASHCARDS),
       from_message_id: z.uuid().nullable(),
       from_summary_id: z.uuid().nullable(),
       stop_at: iso.nullable(),
@@ -112,9 +116,39 @@ export const WRITABLE_FIELDS = {
       deleted_at: iso.nullable(),
     })
     .partial()
+    .strict()
+    // The AI writes at most MAX_SET_SIZE exercises at a time; only flashcards, made here, can be more.
+    .refine((set) => set.count === undefined || set.count <= MAX_SET_SIZE || Boolean(set.from_summary_id), {
+      message: 'too many exercises',
+    }),
+  // A device makes flashcards from a summary (S7) and reports an exercise as wrong (E7). The AI's
+  // exercises are written by the server only.
+  exercises: z
+    .object({
+      created_at: iso,
+      course_id: z.uuid(),
+      set_id: z.uuid(),
+      topic_id: z.uuid().nullable(),
+      type: z.literal('flashcard'),
+      difficulty: z.enum(DIFFICULTIES),
+      prompt: z.string().trim().min(1).max(500),
+      options: z.null(),
+      solution: z
+        .object({
+          definition: z.string().max(2_000),
+          explanation: z.string().max(2_000),
+          summary_title: z.string().max(200),
+          section: z.string().max(200),
+          quote: z.string().max(2_000),
+        })
+        .strict(),
+      rubric: z.array(z.object({ points: z.literal(1), criterion: z.string().max(200) }).strict()).length(1),
+      points: z.literal(1),
+      source_page_ids: z.array(z.uuid()).max(20),
+      status: z.enum(['ready', 'reported']),
+    })
+    .partial()
     .strict(),
-  // A device only reports an exercise as wrong (E7).
-  exercises: z.object({ status: z.literal('reported') }).partial().strict(),
   // Mock exams are made by the server; a device changes nothing in them.
   exams: z.object({}).strict(),
   exam_runs: z

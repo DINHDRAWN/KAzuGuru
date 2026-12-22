@@ -34,7 +34,8 @@ function pageBlock(pages: PageForExercise[]): string {
     .join('\n');
 }
 
-const TYPE_RULES: Record<ExerciseType, string> = {
+/** The AI writes these types; flashcards are made on the device (S7). */
+const TYPE_RULES: Record<(typeof EXERCISE_TYPES)[number], string> = {
   multiple_choice:
     'multiple_choice: 4 options with exactly one correct, given by its index in correct_option (0 for the first). ' +
     'Wrong options must be plausible but clearly wrong according to the pages. Rubric: one criterion, 1 point.',
@@ -121,7 +122,7 @@ export function writeRequest(input: {
       (input.topics.length ? 'Set topic_id to the id of the student\'s topic it practises, from <topics>, or null. ' : 'Set topic_id to null. ') +
       'Do not repeat the exercises listed in <avoid>. Fields that do not apply to a type are null. ' +
       'Each rubric criterion has whole points; the points of an exercise are the sum of its rubric. ' +
-      `Types: ${types.map((t) => TYPE_RULES[t]).join(' ')} ` +
+      `Types: ${types.flatMap((t) => (t === 'flashcard' ? [] : [TYPE_RULES[t]])).join(' ')} ` +
       `Difficulty: ${DIFFICULTY_RULES[input.difficulty]} ` +
       `${languageRule(input.courseLanguage)} ` +
       MATERIAL_RULE,

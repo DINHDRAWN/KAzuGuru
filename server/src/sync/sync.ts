@@ -82,6 +82,9 @@ const COLUMNS: Record<SyncedTable, string[]> = {
   ],
 };
 
+/** jsonb columns a device writes as lists; the database driver would send a list as an array type. */
+const JSON_LISTS: Partial<Record<SyncedTable, string[]>> = { exercises: ['rubric', 'options'] };
+
 /** A change that was stored, for what has to follow it (for example processing a new file). */
 export interface AppliedChange {
   table: SyncedTable;
@@ -144,7 +147,14 @@ export async function applyPush(
       }
       const fieldTimes = Object.fromEntries(Object.keys(fields).map((f) => [f, changeStamp]));
       const columns = ['id', 'user_id', 'updated_at', 'field_times', ...Object.keys(values)];
-      const params = [entry.record_id, session.userId, changedAt, fieldTimes, ...Object.values(values)];
+      const json = JSON_LISTS[table] ?? [];
+      const params = [
+        entry.record_id,
+        session.userId,
+        changedAt,
+        fieldTimes,
+        ...Object.entries(values).map(([k, v]) => (json.includes(k) && v !== null ? JSON.stringify(v) : v)),
+      ];
       await tx.query(
         `insert into ${table} (${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
         params,

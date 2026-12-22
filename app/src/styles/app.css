@@ -2742,3 +2742,78 @@ button.icon-button {
 .summary-actions > :only-child {
   grid-column: 1 / -1;
 }
+
+/* ---------- Flashcards (E2, S7; screens 40 and 41) ---------- */
+
+.flashcard-main {
+  gap: 12px;
+}
+
+.flashcard {
+  flex: 1 1 auto;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 80px 28px 22px;
+}
+
+.flashcard-back {
+  justify-content: flex-start;
+}
+
+.flashcard-term {
+  font-size: 34px;
+  line-height: 42px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.flashcard-term-small {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.flashcard-definition {
+  margin-top: 14px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.flashcard-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.flashcard-source > svg:first-child {
+  color: var(--primary-text);
+}
+
+.flashcard-source > span {
+  flex: 1 1 0;
+}
+
+.flashcard-source > svg:last-child {
+  color: var(--muted);
+}
+
+.flashcard-grades {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.flashcard-note {
+  text-align: center;
+}

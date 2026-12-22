@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { makeFlashcards } from '../db/flashcards.ts';
+import { endSession, sessionKey } from '../lib/practiceSession.ts';
 import { ExportSheet } from '../components/ExportSheet.tsx';
-import { ExportIcon } from '../components/Icons.tsx';
+import { CardsIcon, ExportIcon } from '../components/Icons.tsx';
 import { summaryCsv, summaryExport } from '../db/exports.ts';
 import type { Summary } from '@kazuguru/shared';
 import { SubScreen } from '../components/Screens.tsx';
@@ -34,6 +36,7 @@ export function SummaryPage() {
   const materials = useMaterials(courseId);
   const sources = useShownSources(summary);
   const [exporting, setExporting] = useState(false);
+  const navigate = useNavigate();
 
   if (course === undefined || summary === undefined || materials === undefined || sources === undefined) return null;
   if (course === null || summary === null) return <CourseNotFound />;
@@ -77,6 +80,23 @@ export function SummaryPage() {
               <ExportIcon />
               Export
             </button>
+            {terms > 0 && (
+              // S7: one tap, without AI; also offline.
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  void makeFlashcards(summary).then((setId) => {
+                    // A new round: cards never tried first, then those not known yet.
+                    endSession(sessionKey(summary.course_id, setId));
+                    navigate(`/courses/${summary.course_id}/practice?set=${setId}`);
+                  })
+                }
+              >
+                <CardsIcon />
+                Practise {terms} {terms === 1 ? 'card' : 'cards'}
+              </button>
+            )}
           </div>
         )
       }

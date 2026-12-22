@@ -9,7 +9,8 @@ import { useServerState } from '../sync/hooks.ts';
 import { Chip } from './AddMaterial.tsx';
 import { CourseNotFound } from './CourseNotFound.tsx';
 
-export const TYPE_LABELS: Record<ExerciseType, string> = {
+/** The types the AI can create; flashcards come from summaries (S7). */
+export const TYPE_LABELS: Record<Exclude<ExerciseType, 'flashcard'>, string> = {
   multiple_choice: 'Multiple choice',
   numeric: 'Numeric',
   open_text: 'Open text',
@@ -131,7 +132,7 @@ export function Create() {
                 Question types
               </h2>
               <div className="chips">
-                {(Object.keys(TYPE_LABELS) as ExerciseType[]).map((t) => (
+                {(Object.keys(TYPE_LABELS) as (keyof typeof TYPE_LABELS)[]).map((t) => (
                   <Chip key={t} pressed={types.includes(t)} onClick={() => setTypes(toggle(types, t))}>
                     {TYPE_LABELS[t]}
                   </Chip>

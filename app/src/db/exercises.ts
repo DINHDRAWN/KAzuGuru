@@ -92,7 +92,15 @@ export async function openSets(courseId: string): Promise<ExerciseSet[]> {
   const sets = await db.exercise_sets
     .where('course_id')
     .equals(courseId)
-    .filter((s) => s.deleted_at === null && s.from_message_id === null && (s.status !== 'done' || s.ready < s.count) && !(s.kind === 'exam' && s.status === 'stopped'))
+    .filter(
+      (s) =>
+        s.deleted_at === null &&
+        s.from_message_id === null &&
+        // Flashcards are made here at once (S7).
+        !s.from_summary_id &&
+        (s.status !== 'done' || s.ready < s.count) &&
+        !(s.kind === 'exam' && s.status === 'stopped'),
+    )
     .toArray();
   return sets.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }

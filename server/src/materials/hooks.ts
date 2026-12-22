@@ -107,6 +107,12 @@ async function topicAdded(ctx: HookContext, session: Session, change: AppliedCha
 /** E1, E9, E10: a new set is created; Stop keeps what is finished; "create the missing" continues. */
 async function setChanged(ctx: HookContext, session: Session, change: AppliedChange): Promise<boolean> {
   if (change.op === 'create') {
+    if (change.values.from_summary_id) {
+      // S7: flashcards are made on the device, without AI; their set is complete as it is.
+      const count = Number(change.values.count);
+      await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { status: 'done', files_read: true, written: count, checked: count, ready: count });
+      return false;
+    }
     await queueJob(ctx.db, { userId: session.userId, kind: 'create_set', setId: change.id });
     return true;
   }

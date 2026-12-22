@@ -313,8 +313,9 @@ describe('E5, E6, E7, E8: attempts and grading', () => {
       changeOf('exercises', exercise.id, 'update', { status: 'reported' }),
       changeOf('exercises', exercise.id, 'update', { prompt: 'Changed' }),
     ]);
-    // A device may not change the text of an exercise at all.
-    expect(res.body.rejected).toHaveLength(1);
+    // A device may not change the text of an exercise at all: after it was made, only its status
+    // can change, so the new text is dropped (below).
+    expect(res.body.rejected).toHaveLength(0);
     const changed = await attemptOf(id);
     expect(changed.override_score).toBe(1);
     expect(changed.answer).toEqual({ text: 'I do not know.' });
