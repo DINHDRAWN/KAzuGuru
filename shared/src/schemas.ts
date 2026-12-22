@@ -106,6 +106,7 @@ export const WRITABLE_FIELDS = {
       difficulty: z.enum(DIFFICULTIES),
       count: z.number().int().min(1).max(MAX_SET_SIZE),
       from_message_id: z.uuid().nullable(),
+      from_summary_id: z.uuid().nullable(),
       stop_at: iso.nullable(),
       retry_at: iso.nullable(),
       deleted_at: iso.nullable(),
@@ -129,6 +130,11 @@ export const WRITABLE_FIELDS = {
     })
     .partial()
     .strict(),
+  // Summaries are written by the server; a device saves, stops, continues or deletes them.
+  summaries: z
+    .object({ saved: z.boolean(), stop_at: iso.nullable(), retry_at: iso.nullable(), deleted_at: iso.nullable() })
+    .partial()
+    .strict(),
   attempts: z
     .object({
       created_at: iso,
@@ -148,7 +154,7 @@ export const WRITABLE_FIELDS = {
 
 export const outboxEntrySchema = z.object({
   change_id: z.uuid(),
-  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages', 'exercise_sets', 'exercises', 'attempts', 'exams', 'exam_runs']),
+  table: z.enum(['courses', 'topics', 'activity', 'materials', 'pages', 'ai_budgets', 'messages', 'exercise_sets', 'exercises', 'attempts', 'exams', 'exam_runs', 'summaries']),
   record_id: z.uuid(),
   op: z.enum(['create', 'update']),
   fields: z.record(z.string(), z.unknown()),

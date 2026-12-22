@@ -86,6 +86,8 @@ export const REQUIRED_ON_CREATE: Record<SyncedTable, string[]> = {
   // Exercises are written by the server only.
   exercises: ['server only'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'grading_status', 'max_points'],
+  // Summaries are written by the server only (S1).
+  summaries: ['server only'],
 };
 
 /** Fields a device may still change in a record after creating it; other fields stay as created. */
@@ -100,6 +102,8 @@ export const CHANGEABLE_LATER: Partial<Record<SyncedTable, string[]>> = {
   attempts: ['self_score', 'override_score', 'grading_status'],
   // Answers change until the exam is handed in; then they become attempts (SPEC, Data model).
   exam_runs: ['draft_answers', 'handed_in_at'],
+  // S2, S5, S6: keep under Saved, stop, read what is left, delete.
+  summaries: ['saved', 'stop_at', 'retry_at', 'deleted_at'],
 };
 
 /** C2: files that can be added, and their size limit. */

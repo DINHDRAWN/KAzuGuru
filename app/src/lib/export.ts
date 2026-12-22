@@ -17,6 +17,7 @@ export async function exportAllData(): Promise<void> {
     pages: notDeleted(await db.pages.toArray()),
     ai_spending: await db.ai_budgets.toArray(),
     questions_and_answers: notDeleted(await db.messages.toArray()),
+    summaries: notDeleted(await db.summaries.toArray()),
     exercise_sets: notDeleted(await db.exercise_sets.toArray()),
     exercises: notDeleted(await db.exercises.toArray()),
     attempts: notDeleted(await db.attempts.toArray()),

@@ -15,6 +15,7 @@ import {
   type Message,
   type OutboxEntry,
   type Page,
+  type Summary,
   type SyncedTable,
 } from '@kazuguru/shared';
 import type { Course, Topic } from '@kazuguru/shared';
@@ -54,11 +55,12 @@ export const STAMPED_FIELDS = {
   pages: [],
   ai_budgets: ['limit_eur'],
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'saved', 'deleted_at'],
-  exercise_sets: ['created_at', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at', 'retry_at', 'deleted_at'],
+  exercise_sets: ['created_at', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at', 'retry_at', 'deleted_at'],
   exercises: ['status'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'self_score', 'override_score', 'grading_status', 'max_points'],
   exams: [],
   exam_runs: ['created_at', 'exam_id', 'course_id', 'started_at', 'draft_answers', 'handed_in_at'],
+  summaries: ['saved', 'stop_at', 'retry_at', 'deleted_at'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
 
 /**
@@ -82,6 +84,7 @@ export class KazuguruDb extends Dexie {
   photos!: EntityTable<PhotoRow, 'id'>;
   exams!: EntityTable<Exam, 'id'>;
   exam_runs!: EntityTable<ExamRun, 'id'>;
+  summaries!: EntityTable<Summary, 'id'>;
 
   constructor(name = 'kazuguru') {
     super(name);
@@ -132,6 +135,10 @@ export class KazuguruDb extends Dexie {
       exams: 'id, course_id',
       exam_runs: 'id, exam_id, course_id',
     });
+    // Milestone 9: summaries in Ask.
+    this.version(7).stores({
+      summaries: 'id, course_id, [conversation_id+created_at], reply_to',
+    });
   }
 }
 
@@ -178,6 +185,32 @@ export async function recordChange(
   changedAt: string,
 ): Promise<void> {
   await db.outbox.add({ change_id: newId(), table, record_id: recordId, op, fields, changed_at: changedAt });
+}
+
+/**
+ * Changes fields this device may change, with their change times, and sends them. `shown` are
+ * fields shown at once on this device but set by the server, such as "stopped".
+ */
+export async function change<T extends { field_times: Record<string, string> }>(
+  table: Extract<SyncedTable, 'exercise_sets' | 'exercises' | 'attempts' | 'summaries'>,
+  id: string,
+  fields: Record<string, unknown>,
+  shown: Record<string, unknown> = {},
+): Promise<void> {
+  const store = db.table<T, string>(table);
+  await db.transaction('rw', store, db.outbox, async () => {
+    const record = await store.get(id);
+    if (!record) return;
+    const { now, stamp } = changeTime();
+    const stamped = Object.keys(fields).filter((f) => (STAMPED_FIELDS[table] as readonly string[]).includes(f));
+    await store.update(id, {
+      ...fields,
+      ...shown,
+      updated_at: now,
+      field_times: { ...record.field_times, ...stamps(stamped, stamp) },
+    } as never);
+    await recordChange(table, id, 'update', fields, now);
+  });
 }
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

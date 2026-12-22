@@ -11,6 +11,7 @@ import {
 import { logDeviceEvent } from './activity.ts';
 import { deleteMaterial } from './materials.ts';
 import { deleteCourseMessages } from './messages.ts';
+import { deleteCourseSummaries } from './summaries.ts';
 import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
 
 export interface CourseInput {
@@ -107,6 +108,7 @@ export async function deleteCourse(id: string): Promise<void> {
   const files = await db.materials.where('course_id').equals(id).filter((m) => m.deleted_at === null).toArray();
   for (const file of files) await deleteMaterial(file.id);
   await deleteCourseMessages(id);
+  await deleteCourseSummaries(id);
 }
 
 /** All courses that are not deleted, in the order they were created. */

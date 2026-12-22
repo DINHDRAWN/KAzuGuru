@@ -197,6 +197,8 @@ export interface ExerciseSet extends SyncedRecord {
   count: number;
   /** A8: the answer whose sources the exercise is made from. */
   from_message_id: string | null;
+  /** S7: the summary whose terms became these flashcards; made on the device, without AI. */
+  from_summary_id?: string | null;
   /** Set by the device: Stop keeps the finished exercises (E9). */
   stop_at: string | null;
   /** Set by the device: create the missing ones (E10). */
@@ -325,6 +327,52 @@ export interface ExamRun extends SyncedRecord {
   handed_in_at: string | null;
 }
 
+/** S2: writing while batches are read; ready, stopped by the user, or failed. */
+export type SummaryStatus = 'writing' | 'ready' | 'stopped' | 'failed';
+
+/** One entry of a summary: an optional term, a short text, and its source numbers (S3). */
+export interface SummaryEntry {
+  term: string | null;
+  text: string;
+  sources: number[];
+}
+
+export interface SummarySection {
+  heading: string;
+  entries: SummaryEntry[];
+}
+
+/**
+ * A summary written in Ask (S1–S6). It answers a question: reply_to is that question, which gets
+ * no answer in messages. Only the server writes summaries; a device can save, stop, continue and
+ * delete them.
+ */
+export interface Summary extends SyncedRecord {
+  course_id: string;
+  conversation_id: string;
+  reply_to: string;
+  title: string;
+  material_ids: string[];
+  status: SummaryStatus;
+  pages_total: number;
+  pages_read: number;
+  /** The batch being read, as positions in the pages to read: "Reading pages 41–80 of 112". */
+  reading_from: number | null;
+  reading_to: number | null;
+  /** Pages whose batch failed twice (S6). */
+  missing_pages: string[];
+  sections: SummarySection[];
+  sources: MessageSource[];
+  /** S5: saved automatically, listed with the saved answers. */
+  saved: boolean;
+  /** Why it failed, in words for the user. */
+  error: string | null;
+  /** Set by the device: Stop keeps the finished part (S2). */
+  stop_at: string | null;
+  /** Set by the device: read the pages that are left or missing (S6). */
+  retry_at: string | null;
+}
+
 export type SyncedTable =
   | 'courses'
   | 'topics'
@@ -337,7 +385,8 @@ export type SyncedTable =
   | 'exercises'
   | 'attempts'
   | 'exams'
-  | 'exam_runs';
+  | 'exam_runs'
+  | 'summaries';
 
 /**
  * One local change waiting to reach the server (sync rule 2). It names the changed fields and

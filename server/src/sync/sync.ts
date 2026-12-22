@@ -54,7 +54,7 @@ const COLUMNS: Record<SyncedTable, string[]> = {
     'sources', 'saved', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
   exercise_sets: [
-    'id', 'user_id', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'stop_at',
+    'id', 'user_id', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at',
     'retry_at', 'status', 'files_read', 'written', 'checked', 'ready', 'error', 'created_at', 'updated_at', 'deleted_at',
     'field_times', 'seq',
   ],
@@ -73,6 +73,12 @@ const COLUMNS: Record<SyncedTable, string[]> = {
   exam_runs: [
     'id', 'user_id', 'exam_id', 'course_id', 'started_at', 'draft_answers', 'handed_in_at', 'created_at', 'updated_at', 'deleted_at',
     'field_times', 'seq',
+  ],
+  // plan, page_ids and next_index stay on the server.
+  summaries: [
+    'id', 'user_id', 'course_id', 'conversation_id', 'reply_to', 'title', 'material_ids', 'status', 'pages_total', 'pages_read',
+    'reading_from', 'reading_to', 'missing_pages', 'sections', 'sources', 'saved', 'error', 'stop_at', 'retry_at',
+    'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
 };
 

@@ -9,9 +9,8 @@ import {
   type Exercise,
   type ExerciseSet,
   type ExerciseType,
-  type SyncedTable,
 } from '@kazuguru/shared';
-import { changeTime, db, recordChange, stamps, STAMPED_FIELDS } from './db.ts';
+import { change, changeTime, db, recordChange, stamps } from './db.ts';
 import { takenExamIds } from './exams.ts';
 
 /**
@@ -71,29 +70,6 @@ export async function createSet(input: NewSet): Promise<string> {
     await recordChange('exercise_sets', id, 'create', fields, now);
   });
   return id;
-}
-
-/** Changes fields this device may change, with their change times, and sends them. */
-async function change<T extends { field_times: Record<string, string> }>(
-  table: Extract<SyncedTable, 'exercise_sets' | 'exercises' | 'attempts'>,
-  id: string,
-  fields: Record<string, unknown>,
-  shown: Record<string, unknown> = {},
-): Promise<void> {
-  const store = db.table<T, string>(table);
-  await db.transaction('rw', store, db.outbox, async () => {
-    const record = await store.get(id);
-    if (!record) return;
-    const { now, stamp } = changeTime();
-    const stamped = Object.keys(fields).filter((f) => (STAMPED_FIELDS[table] as readonly string[]).includes(f));
-    await store.update(id, {
-      ...fields,
-      ...shown,
-      updated_at: now,
-      field_times: { ...record.field_times, ...stamps(stamped, stamp) },
-    } as never);
-    await recordChange(table, id, 'update', fields, now);
-  });
 }
 
 /** E9: Stop keeps the exercises that are finished. */
