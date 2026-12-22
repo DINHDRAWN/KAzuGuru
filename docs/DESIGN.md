@@ -55,6 +55,7 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 - "Hand in" sits at the top of a mock exam, away from "Next question", and always opens the question "Hand in now?". "Keep working" is the main button there.
 - A graded number looks like a graded multiple choice answer: the points at the top right, the correct result in blue, a wrong one in `correction`, each with a label. Graded code looks like a graded text answer.
 - The row of characters above the keyboard in a code answer inserts the character at the cursor. Tab inserts four spaces.
+- Ask is a panel, not a page. The course screen has an Ask bar at the bottom: chat icon, "Ask about this course" and a send button. Tapping it opens a sheet over the course with a grab handle, the course still visible above it, and the keyboard open. Dragging the sheet up or scrolling the conversation fills the screen; the chevron, a swipe down or Back closes it. Screens `22`–`25` and `36` show what the panel holds.
 - In a summary, each source number sits to the right of the red margin line, in `primary-text` and the mono font, and opens the source page. Terms are bold, their texts in `ink`.
 - A summary being written shows as a card in Ask with a progress bar, "Reading pages 41–80 of 112" and Stop. A finished one shows as a card that opens the summary page.
 - Export opens a sheet with PDF, Markdown, Flashcards (only when a summary has terms) and Copy text. Answers get an export button beside "Make exercise" and "Save answer".
@@ -118,5 +119,6 @@ Names, numbers, dates and course content in the images are sample data. `design/
 | `39-SummaryPrint.png` | Summary as PDF |
 | `40-Flashcard.png` | Flashcards, term |
 | `41-FlashcardBack.png` | Flashcards, definition |
+| `42-AskPanel.png` | Ask panel over the course |
 
 In "Ask, choose files", files are listed by name only.

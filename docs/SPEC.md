@@ -69,6 +69,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | A6 | Understand follow-up questions in the same conversation |
 | A7 | Save answers with their sources, readable offline |
 | A8 | Turn an answer into an exercise with one tap |
+| A9 | Open Ask as a panel from a bar at the bottom of the course screen, without leaving the course; closing and reopening it in the same visit keeps the conversation, and a new visit to the course starts a new one. "Ask about this page" opens the same panel |
 
 ### Summaries and export
 
@@ -199,10 +200,10 @@ The app is designed for the phone first and shows no courses until the user adds
 | New course | Name, optional exam date, language of the exercises | Add course |
 | Topics | The user's own topic list | Add topic |
 | Add material | Files, their type and the topics they cover | Add to course |
-| Course | Topics with scores, material, mock exams, download | Practise |
+| Course | Practise and Create, topics with scores, material, mock exams, download; the Ask bar at the bottom | Practise |
 | Create | Exercises or mock exam, topics, files, types, difficulty, number or minutes; then the progress, or what is missing after a failure | Create |
 | Source page | The original page | Ask about this page |
-| Ask | File selection by name only, conversation with numbered sources and quotes, summary cards, saved answers and summaries | Send question |
+| Ask | A panel over the course, opened from its Ask bar: file selection by name only, ideas to start, conversation with numbered sources and quotes, summary cards, saved answers and summaries | Send question |
 | Summary | Sections with terms and short texts, each with a numbered source in the margin | Practise as flashcards |
 | Export | PDF, Markdown, flashcards (CSV) and copy, for an answer or a summary | Choose a format |
 | Practice | One exercise at a time: multiple choice, number, text, code or flashcard; then grade, solution and source | Check answer |
