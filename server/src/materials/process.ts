@@ -19,6 +19,7 @@ import { materialFolder, originalPath } from './storage.ts';
 import { answerQuestion } from '../ask/answer.ts';
 import { createSet } from '../exercises/create.ts';
 import { gradeAttempt } from '../exercises/grade.ts';
+import { writeSummary } from '../summaries/write.ts';
 
 export interface WorkContext {
   config: Config;
@@ -31,12 +32,13 @@ export interface WorkContext {
 export interface JobRow {
   id: string;
   user_id: string;
-  kind: 'process_material' | 'match_topic' | 'answer' | 'create_set' | 'grade';
+  kind: 'process_material' | 'match_topic' | 'answer' | 'create_set' | 'grade' | 'summary';
   material_id: string | null;
   topic_id: string | null;
   message_id: string | null;
   set_id: string | null;
   attempt_id: string | null;
+  summary_id: string | null;
   attempts: number;
   /** Parts done so far: the batches of a set. */
   progress: number;
@@ -78,6 +80,7 @@ export async function runJob(ctx: WorkContext, job: JobRow): Promise<JobOutcome>
   if (job.kind === 'answer') return answerQuestion(ctx, job);
   if (job.kind === 'create_set') return createSet(ctx, job);
   if (job.kind === 'grade') return gradeAttempt(ctx, job);
+  if (job.kind === 'summary') return writeSummary(ctx, job);
   return matchNewTopic(ctx, job);
 }
 
@@ -310,10 +313,12 @@ export async function queueJob(
     messageId?: string;
     setId?: string;
     attemptId?: string;
+    summaryId?: string;
   },
 ): Promise<void> {
   await db.query(
-    `insert into jobs (id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    `insert into jobs (id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, summary_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
       randomUUID(),
       job.userId,
@@ -323,6 +328,7 @@ export async function queueJob(
       job.messageId ?? null,
       job.setId ?? null,
       job.attemptId ?? null,
+      job.summaryId ?? null,
     ],
   );
 }

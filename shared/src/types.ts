@@ -112,7 +112,7 @@ export interface Page extends SyncedRecord {
 }
 
 /** C3 purposes of AI calls, as listed on the AI spending screen. */
-export const AI_PURPOSES = ['reading', 'exercises', 'mock_exams', 'grading', 'answering'] as const;
+export const AI_PURPOSES = ['reading', 'exercises', 'mock_exams', 'grading', 'answering', 'summaries'] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
 
 /** AI spending of one month (SPEC, Cost). Kept by the server; the device may change only the limit. */

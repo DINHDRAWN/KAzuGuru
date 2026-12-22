@@ -4,7 +4,8 @@ import { lockChanges, transaction } from '../db/db.ts';
 import type { JobOutcome, JobRow, WorkContext } from '../materials/process.ts';
 import { serverStamps } from '../sync/server-write.ts';
 import { checkAnswer, type QuotablePage } from './check.ts';
-import { answerRequest, answerSchema, ANSWER_CHARS, searchRequest, searchSchema, type PageForAnswer, type Turn } from './prompts.ts';
+import { answerRequest, answerSchema, ANSWER_CHARS, searchRequest, searchSchema, type PageForAnswer, type SearchFromAi, type Turn } from './prompts.ts';
+import { hasSummary, startSummary } from '../summaries/write.ts';
 import { allPages, findPages, scopeSize, type FoundPage, type SearchScope } from './search.ts';
 
 /**
@@ -48,25 +49,31 @@ export async function answerQuestion(ctx: WorkContext, job: JobRow): Promise<Job
 
   let pages: FoundPage[] = [];
   if (scope.materialIds.length > 0) {
+    // The cheap first call: search terms, and whether the student wants an answer or a summary (S1).
+    const topics = await ctx.db.query<{ id: string; name: string }>(
+      `select id, name from topics where course_id = $1 and user_id = $2 and deleted_at is null order by position`,
+      [question.course_id, question.user_id],
+    );
+    const sample = (await allPages(ctx.db, scope))
+      .slice(0, 3)
+      .map((p) => p.text.slice(0, 400))
+      .join('\n…\n');
+    const topicIds = topics.rows.map((t) => t.id);
+    const search = (await ctx.ai.structured(
+      question.user_id,
+      'answering',
+      searchRequest(question.text, history, topics.rows, sample),
+      searchSchema(topicIds),
+    )) as SearchFromAi;
+    if (search.kind === 'summary' && (await scopeSize(ctx.db, scope)) > 0) {
+      // S1, S2: a summary reads every page of the ticked files, in its own job.
+      await startSummary(ctx, question, scope.materialIds, search);
+      return 'done';
+    }
     if ((await scopeSize(ctx.db, scope)) <= ANSWER_CHARS) {
       // Small enough to give whole: no search needed.
       pages = await allPages(ctx.db, scope);
     } else {
-      const topics = await ctx.db.query<{ id: string; name: string }>(
-        `select id, name from topics where course_id = $1 and user_id = $2 and deleted_at is null order by position`,
-        [question.course_id, question.user_id],
-      );
-      const sample = (await allPages(ctx.db, scope))
-        .slice(0, 3)
-        .map((p) => p.text.slice(0, 400))
-        .join('\n…\n');
-      const topicIds = topics.rows.map((t) => t.id);
-      const search = (await ctx.ai.structured(
-        question.user_id,
-        'answering',
-        searchRequest(question.text, history, topics.rows, sample),
-        searchSchema(topicIds),
-      )) as { search_terms: string[]; topic_ids?: string[] };
       pages = await findPages(ctx.db, scope, {
         terms: search.search_terms,
         topicIds: (search.topic_ids ?? []).filter((id) => topicIds.includes(id)),
@@ -109,9 +116,10 @@ async function loadQuestion(ctx: WorkContext, id: string): Promise<QuestionRow |
   return row && row.role === 'user' && !row.deleted_at ? row : null;
 }
 
+/** A question gets one answer, or a summary instead (S1). */
 async function hasAnswer(ctx: WorkContext, questionId: string): Promise<boolean> {
   const r = await ctx.db.query(`select 1 from messages where reply_to = $1 and role = 'assistant'`, [questionId]);
-  return (r.rowCount ?? 0) > 0;
+  return (r.rowCount ?? 0) > 0 || (await hasSummary(ctx.db, questionId));
 }
 
 /** A6: the questions and answers before this one in the same conversation. */

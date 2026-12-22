@@ -8,7 +8,11 @@ import type { AiModelRole, AiProvider, AiRequest, AiUsage } from './provider.ts'
  *
  * - Reading a page image returns a fixed sentence.
  * - Matching pages: a page covers each allowed topic whose name appears in its text.
- * - Search terms: the longer words of the question.
+ * - Search terms: the longer words of the question. A question asking for terms and definitions,
+ *   a summary or a cheat sheet wants a summary (S1).
+ * - Summaries: each sentence "X is …" on a page becomes the term X with that sentence as its text
+ *   and quote, in a section named after the page's first line. A page with "FAILBATCH" makes the
+ *   batch fail; "INVENT" adds an entry whose quote is on no page.
  * - Answers: the sentence of the given pages that shares the most longer words with the question,
  *   quoted as its source; with fewer than two shared words the pages do not answer it. A question
  *   containing "INVENT" also gets a statement with an invented quote, which the check must remove.
@@ -118,6 +122,7 @@ export class FakeProvider implements AiProvider {
     this.requests.push(request);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const text = request.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
+    if (text.includes('<summary_batch>')) return { data: schema.parse(fakeSummaryBatch(text)), usage: this.usage(request) };
     if (text.includes('<plan_exam>')) return { data: schema.parse(fakePlan(text)), usage: this.usage(request) };
     if (text.includes('<write_exercises>')) return { data: schema.parse(this.fakeWrite(text)), usage: this.usage(request) };
     if (text.includes('<exercises_to_check>')) return { data: schema.parse(fakeCheck(text)), usage: this.usage(request) };
@@ -145,7 +150,36 @@ function questionOf(text: string): string {
 }
 
 function fakeSearch(text: string) {
-  return { search_terms: words(questionOf(text)).slice(0, 12), topic_ids: [] };
+  const question = questionOf(text);
+  const summary = /terms and definitions|summar|cheat sheet|zusammenfass|begriffe/i.test(question);
+  const terms = /terms|begriffe/i.test(question);
+  return {
+    kind: summary ? 'summary' : 'answer',
+    title: summary ? (terms ? 'Terms and definitions' : 'Summary') : '',
+    entry: summary ? (terms ? 'a term and its definition' : 'a key point') : '',
+    has_terms: summary && terms,
+    search_terms: words(question).slice(0, 12),
+    topic_ids: [],
+  };
+}
+
+/** S3: "X is …" sentences become terms; the first line of a page names its section. */
+function fakeSummaryBatch(text: string) {
+  if (text.includes('FAILBATCH')) throw new Error('The fake AI fails this batch.');
+  const entries = [];
+  for (const [, ref, body] of text.matchAll(/<page ref="(P\d+)"[^>]*>\n([\s\S]*?)\n<\/page>/g)) {
+    const lines = body!.split('\n').map((l) => l.trim()).filter(Boolean);
+    const section = lines[0] ?? 'Other';
+    for (const sentence of lines.slice(1).join(' ').split(/(?<=[.!?])\s+/)) {
+      const match = /^(?:An? |The )?(.{2,40}?) (?:is|are) (.+)$/.exec(sentence.trim());
+      if (!match) continue;
+      entries.push({ section, term: match[1]!, text: sentence.trim(), source: { page: ref!, quote: sentence.trim() } });
+    }
+    if (body!.includes('INVENT')) {
+      entries.push({ section, term: 'Invented term', text: 'Has no real source.', source: { page: ref!, quote: 'This sentence is on no page at all.' } });
+    }
+  }
+  return { entries };
 }
 
 function fakeAnswer(text: string) {

@@ -6,6 +6,7 @@ import { serverStamps, serverUpdate } from '../sync/server-write.ts';
 import { queueJob } from './process.ts';
 import { finishExam } from '../exercises/create.ts';
 import { removeMaterialFiles } from './storage.ts';
+import { summaryChanged } from '../summaries/write.ts';
 
 interface HookContext {
   config: Config;
@@ -29,6 +30,9 @@ export async function afterPush(ctx: HookContext, session: Session, applied: App
       work = true;
     }
     if (change.table === 'exercise_sets') work = (await setChanged(ctx, session, change)) || work;
+    if (change.table === 'summaries' && change.op === 'update') {
+      work = (await summaryChanged({ ...ctx, notify: () => {} }, session.userId, change.id, change.values)) || work;
+    }
     if (change.table === 'attempts' && change.op === 'create' && change.values.grading_status === 'waiting_for_ai' && !change.values.has_photo) {
       // E5: an open text or code answer is graded by the AI. A photo answer waits for its photo.
       await queueJob(ctx.db, { userId: session.userId, kind: 'grade', attemptId: change.id });

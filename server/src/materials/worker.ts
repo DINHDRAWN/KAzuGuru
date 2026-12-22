@@ -6,6 +6,7 @@ import { runJob, type JobRow, type WorkContext } from './process.ts';
 import { answerFailed } from '../ask/answer.ts';
 import { SetError, setFailed } from '../exercises/create.ts';
 import { gradeFailed } from '../exercises/grade.ts';
+import { summaryFailed } from '../summaries/write.ts';
 
 type Log = { warn: (o: object, msg: string) => void; info: (o: object, msg: string) => void };
 
@@ -21,11 +22,15 @@ function permanent(error: unknown): boolean {
 }
 
 /** The reason of a failure, in words for the user (C3). */
-export function userMessage(error: unknown, about: 'file' | 'question' | 'set' | 'grade' = 'file'): string {
+export function userMessage(error: unknown, about: 'file' | 'question' | 'set' | 'grade' | 'summary' = 'file'): string {
   if (error instanceof SetError) return error.message;
   if (about === 'question' && error instanceof AiRefusedError) return 'The AI declined to answer this question.';
   if (about === 'set' && error instanceof AiRefusedError) return 'The AI declined to write exercises from this material.';
   if (about === 'grade' && error instanceof AiRefusedError) return 'The AI declined to grade this answer.';
+  if (about === 'summary' && error instanceof AiRefusedError) return 'The AI declined to summarise this material.';
+  if (about === 'summary' && !(error instanceof AiNotSetUpError || error instanceof AiAccountError)) {
+    return 'The AI could not write this summary. Try again later.';
+  }
   if (about === 'set' && !(error instanceof AiNotSetUpError || error instanceof AiAccountError || error instanceof AiAnswerError)) {
     return 'The AI did not answer.';
   }
@@ -50,6 +55,8 @@ const BUSY_MAX_MS = 60 * 60_000;
 /** A question waits for a busy provider only briefly; then it gets an answer saying why not. */
 const QUESTION_WAIT_MS = 2 * 60_000;
 const QUESTION_MIN_WAIT_MS = 10_000;
+/** A summary waits for a busy provider as long as it takes; its card says why it pauses. */
+const PROVIDER_BUSY_WAITING = 'The AI provider is busy, or its free quota is used up for now. The summary continues by itself.';
 const PROVIDER_BUSY =
   'The AI provider is busy, or its free quota is used up for now. Try again later; a free daily quota starts again each day.';
 
@@ -109,10 +116,10 @@ export class Worker {
       const claimed = await this.ctx.db.query<JobRow>(
         `update jobs set status = 'running', updated_at = now()
           where id = (select id from jobs where status = 'queued' and run_after <= now() and deleted_at is null
-                      order by case kind when 'answer' then 0 when 'grade' then 0 when 'create_set' then 2 else 1 end,
+                      order by case kind when 'answer' then 0 when 'grade' then 0 when 'create_set' then 2 when 'summary' then 2 else 1 end,
                                created_at
                       limit 1 for update skip locked)
-          returning id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, attempts, progress`,
+          returning id, user_id, kind, material_id, topic_id, message_id, set_id, attempt_id, summary_id, attempts, progress`,
       );
       const job = claimed.rows[0];
       if (!job) return;
@@ -156,6 +163,7 @@ export class Worker {
       );
       if (job.material_id) await this.setMaterial(job, { status: 'waiting_for_budget' });
       if (job.set_id) await setFailed(this.ctx, job, 'waiting_for_budget', null);
+      if (job.summary_id) await summaryFailed(this.ctx, job, 'writing', LIMIT_REACHED);
       return;
     }
     if (error instanceof AiBusyError && interactive && (error.retryAfterMs > QUESTION_WAIT_MS || job.attempts + 1 >= MAX_ATTEMPTS)) {
@@ -173,6 +181,7 @@ export class Worker {
         `update jobs set status = 'queued', attempts = attempts + $3, run_after = now() + make_interval(secs => $2), updated_at = now() where id = $1`,
         [job.id, waitMs / 1000, interactive ? 1 : 0],
       );
+      if (job.summary_id) await summaryFailed(this.ctx, job, 'writing', PROVIDER_BUSY_WAITING);
       return;
     }
     const attempts = job.attempts + 1;
@@ -198,6 +207,7 @@ export class Worker {
     if (job.message_id) await answerFailed(this.ctx, job, reason ?? userMessage(error, 'question'));
     if (job.set_id) await setFailed(this.ctx, job, 'failed', reason ?? userMessage(error, 'set'));
     if (job.attempt_id) await gradeFailed(this.ctx, job, reason ?? userMessage(error, 'grade'));
+    if (job.summary_id) await summaryFailed(this.ctx, job, 'failed', reason ?? userMessage(error, 'summary'));
   }
 
   private async setMaterial(job: JobRow, fields: Record<string, unknown>) {

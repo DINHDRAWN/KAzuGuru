@@ -13,6 +13,7 @@ const PURPOSES: [AiPurpose, string][] = [
   ['mock_exams', 'Creating mock exams'],
   ['grading', 'Grading answers'],
   ['answering', 'Answering questions'],
+  ['summaries', 'Summaries'],
 ];
 
 const euros = (value: number) => value.toFixed(2);
