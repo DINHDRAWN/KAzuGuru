@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Summary as PDF</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#2347C5}a:hover{color:#18328F}
+button,a{cursor:pointer}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #2347C5;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 595px; height: 842px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; color: #131B2E; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 16px; line-height: 22px">
+<main style="flex: 1 1 0; padding: 48px 56px 0; display: flex; flex-direction: column; color: #131B2E"><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em">Terms and definitions</h1><div style="margin-top: 4px; font-size: 11px; line-height: 16px; color: #525D76">Example course 1 · Slides 2.pdf · 22 December 2026</div>
+<h2 style="margin: 16px 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid #D5DCE8">Tokenization</h2><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Token</b> – The smallest unit of text a model reads, often part of a word.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 1</sup></p><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Tokenizer</b> – Splits text into tokens and gives each token a number.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 2</sup></p><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Byte pair encoding</b> – Builds the vocabulary by merging the most frequent pairs of characters.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 3</sup></p>
+<h2 style="margin: 16px 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid #D5DCE8">Model input</h2><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Context window</b> – The largest number of tokens a model can take in at once.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 4</sup></p><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Embedding</b> – A vector of numbers that stands for one token.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 5</sup></p>
+<h2 style="margin: 16px 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid #D5DCE8">Attention</h2><p style="margin: 0 0 7px; font-size: 11.5px; line-height: 17px"><b>Self-attention</b> – Each token weighs every other token of the input.<sup style="font: 600 8px/0 'Spline Sans Mono', ui-monospace, monospace; color: #525D76"> 6</sup></p>
+<h2 style="margin: 16px 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; padding-bottom: 4px; border-bottom: 1px solid #D5DCE8">Sources</h2><ol style="margin: 0; padding-left: 16px; font-size: 9.5px; line-height: 14px; color: #525D76"><li style="margin: 0 0 4px">Slides 2.pdf, page 4: “A token is the smallest unit of text the model reads.”</li><li style="margin: 0 0 4px">Slides 2.pdf, page 5: “The tokenizer splits the text and maps every token to an id.”</li><li style="margin: 0 0 4px">Slides 2.pdf, page 7: “BPE merges the most frequent pair of symbols, step by step.”</li><li style="margin: 0 0 4px">Slides 2.pdf, page 9: “The context window is the maximum number of tokens per input.”</li><li style="margin: 0 0 4px">Slides 2.pdf, page 12: “Each token is mapped to an embedding vector.”</li><li style="margin: 0 0 4px">Slides 2.pdf, page 21: “In self-attention, every token attends to all tokens of the input.”</li></ol></main>
+<footer style="flex: none; padding: 0 56px 28px; display: flex; justify-content: space-between; font-size: 9px; line-height: 12px; color: #525D76"><span>KAzuGuru · Example course 1</span><span>Page 1 of 2</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 595, "height": 842}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

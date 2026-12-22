@@ -55,6 +55,11 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 - "Hand in" sits at the top of a mock exam, away from "Next question", and always opens the question "Hand in now?". "Keep working" is the main button there.
 - A graded number looks like a graded multiple choice answer: the points at the top right, the correct result in blue, a wrong one in `correction`, each with a label. Graded code looks like a graded text answer.
 - The row of characters above the keyboard in a code answer inserts the character at the cursor. Tab inserts four spaces.
+- In a summary, each source number sits to the right of the red margin line, in `primary-text` and the mono font, and opens the source page. Terms are bold, their texts in `ink`.
+- A summary being written shows as a card in Ask with a progress bar, "Reading pages 41–80 of 112" and Stop. A finished one shows as a card that opens the summary page.
+- Export opens a sheet with PDF, Markdown, Flashcards (only when a summary has terms) and Copy text. Answers get an export button beside "Make exercise" and "Save answer".
+- The PDF is printed on white with `page-ink`, never in the dark theme: title, course, files and date, sections, source numbers as small raised numbers, and a "Sources" list at the end with file, page and quote. A4 and US Letter both work. Use a print style sheet and the browser's print dialog, which also saves PDFs on phones.
+- A flashcard shows the term on lined paper, then "Turn card" shows the definition and its source. "Not yet" and "Knew it" are the only grades.
 
 ## App icon
 
@@ -107,5 +112,11 @@ Names, numbers, dates and course content in the images are sample data. `design/
 | `33-MockExam.png` | Mock exam, offline |
 | `34-MockHandIn.png` | Mock exam, hand in |
 | `35-MockResults.png` | Mock exam, results |
+| `36-AskSummary.png` | Ask, summary being written |
+| `37-Summary.png` | Summary |
+| `38-SummaryExport.png` | Summary, export |
+| `39-SummaryPrint.png` | Summary as PDF |
+| `40-Flashcard.png` | Flashcards, term |
+| `41-FlashcardBack.png` | Flashcards, definition |
 
 In "Ask, choose files", files are listed by name only.

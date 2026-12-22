@@ -70,12 +70,29 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | A7 | Save answers with their sources, readable offline |
 | A8 | Turn an answer into an exercise with one tap |
 
+### Summaries and export
+
+| ID | Requirement |
+|---|---|
+| S1 | Recognise in Ask when the user wants a written summary of the ticked files instead of an answer, for example all terms and definitions, a summary of a topic or a cheat sheet. Ideas to start include "All terms and definitions in <file>" |
+| S2 | Read every page of the ticked files for a summary, in batches; show which pages are being read; the server keeps working when the app is closed; "Stop" keeps the finished part |
+| S3 | Give every entry a numbered source with a quote, checked on the server as in A4; remove any entry without a valid source |
+| S4 | Combine the batches without AI: the same term appears once with all its sources, sections keep the order of the files and pages |
+| S5 | Show a summary as a card in the conversation and as its own page; save it automatically, readable offline, listed with the saved answers |
+| S6 | If a batch fails, keep the finished entries, say which pages are missing and offer to read only those again |
+| S7 | Turn the terms of a summary into flashcards with one tap, without AI |
+| X1 | Export any answer or summary as a PDF through the system's print or share dialog, with the sources as numbered notes at the end |
+| X2 | Export any answer or summary as a Markdown file |
+| X3 | Export the terms of a summary as a CSV file for Anki or Quizlet, with term, definition and source |
+| X4 | Copy any answer or summary as plain text, with the sources as notes |
+| X5 | Make every export on the device, so it works offline and sends nothing to the server |
+
 ### Exercises and grading
 
 | ID | Requirement |
 |---|---|
 | E1 | Generate a set by topic, files, type, difficulty and number of exercises; the AI reads only the ticked files |
-| E2 | Support multiple choice, numeric, open text and code answers; open text includes cases that need an argued position |
+| E2 | Support multiple choice, numeric, open text, code and flashcard exercises; open text includes cases that need an argued position. A flashcard shows a term, then its definition and source; the user grades it: "Knew it" counts as 100%, "Not yet" as 0% |
 | E3 | Store a model solution, a points scheme and source pages with every exercise |
 | E4 | Grade multiple choice and numeric answers on the device, with a tolerance for numbers |
 | E5 | Grade open text and code with AI against the points scheme, showing points and what is missing |
@@ -130,7 +147,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | L6 | Delete entries after 90 days |
 | L7 | Show the log under Settings as plain text in a terminal window: one line per entry, newest at the bottom, problems in red; new entries appear while the window is open, and it scrolls along unless the user has scrolled up |
 
-A study plan, reminders, flashcards and store apps come after the first release.
+A study plan, reminders and store apps come after the first release.
 
 ## Offline use
 
@@ -141,9 +158,10 @@ The app always reads from and writes to the device first. The internet is only n
 | Open the app, browse downloaded courses, source pages and saved answers | Works |
 | Practise saved exercises, take a saved mock exam | Works |
 | Multiple choice and numeric grading | Works, with an instant result |
+| Flashcards, and exporting answers and summaries | Work |
 | Open text and code grading | Compare with the model solution and give yourself points, or queue it for AI grading |
 | Repetition queue and topic statistics | Work |
-| Ask a new question, generate exercises, upload a file | Not available; the button explains why |
+| Ask a new question, write a summary, generate exercises, upload a file | Not available; the button explains why |
 
 ### Download for offline
 
@@ -184,8 +202,10 @@ The app is designed for the phone first and shows no courses until the user adds
 | Course | Topics with scores, material, mock exams, download | Practise |
 | Create | Exercises or mock exam, topics, files, types, difficulty, number or minutes; then the progress, or what is missing after a failure | Create |
 | Source page | The original page | Ask about this page |
-| Ask | File selection by name only, conversation with numbered sources and quotes, saved answers | Send question |
-| Practice | One exercise at a time: multiple choice, number, text or code; then grade, solution and source | Check answer |
+| Ask | File selection by name only, conversation with numbered sources and quotes, summary cards, saved answers and summaries | Send question |
+| Summary | Sections with terms and short texts, each with a numbered source in the margin | Practise as flashcards |
+| Export | PDF, Markdown, flashcards (CSV) and copy, for an answer or a summary | Choose a format |
+| Practice | One exercise at a time: multiple choice, number, text, code or flashcard; then grade, solution and source | Check answer |
 | Mock exam | Time left, question overview, answers, a question before handing in; then the results | Hand in |
 | Settings | Server connection, links to AI spending and Activity, storage, export, account | Open a section |
 | AI spending | Cost this month, split by purpose, and the monthly limit | Save limit |
@@ -228,7 +248,7 @@ The app is one web codebase with a small server. The screens never wait for the 
 
 ## Data model
 
-Sixteen tables hold everything. All except accounts, devices, jobs and ai_usage also exist on the device. The device keeps a read-only copy of the activity log, so the Activity screen reads the local database like every other screen; its own entries wait there until they are sent. Each table has an id created where the record is created, a user_id, created_at, updated_at and deleted_at. Every table that is synced also has field_times, the time of the last change of each field, so the newest change can win field by field.
+Seventeen tables hold everything. All except accounts, devices, jobs and ai_usage also exist on the device. The device keeps a read-only copy of the activity log, so the Activity screen reads the local database like every other screen; its own entries wait there until they are sent. Each table has an id created where the record is created, a user_id, created_at, updated_at and deleted_at. Every table that is synced also has field_times, the time of the last change of each field, so the newest change can win field by field.
 
 | Table | Holds | Important fields |
 |---|---|---|
@@ -237,11 +257,12 @@ Sixteen tables hold everything. All except accounts, devices, jobs and ai_usage 
 | pages | One page of a file | material_id, page_number, text, image_path |
 | topics | One topic in a course | course_id, name, position |
 | page_topics | Which page covers which topic | page_id, topic_id |
-| exercise_sets | A request for exercises or a mock exam, and its progress | course_id, kind (practice or exam), duration_minutes, total_points, topic_ids, material_ids, types, difficulty, count, from_message_id, status, written, checked, ready, error |
+| exercise_sets | A request for exercises or a mock exam, and its progress | course_id, kind (practice or exam), duration_minutes, total_points, topic_ids, material_ids, types, difficulty, count, from_message_id, from_summary_id, status, written, checked, ready, error |
 | exercises | One exercise with its solution | course_id, set_id, topic_id, type, difficulty, prompt, options, solution, rubric, points, source_page_ids, status |
 | exams | One mock exam | course_id, set_id, title, duration_minutes, total_points, exercise_ids |
 | exam_runs | One sitting of a mock exam | exam_id, started_at, draft_answers (answers and questions marked for review), handed_in_at |
 | attempts | One answer to one exercise | exercise_id, exam_run_id, answer, photo_path, self_score, ai_score, override_score, feedback (points per criterion), grading_status |
+| summaries | A summary written in Ask | course_id, conversation_id, reply_to, title, material_ids, status (writing, ready, stopped, failed), pages_total, pages_read, missing_pages, sections (heading, entries with term, text and source numbers), sources (number, page_id, quote), saved, error |
 | messages | Questions and answers in Ask | course_id, conversation_id, role, text, material_ids, page_id, reply_to, outcome, sources (number, page_id, quote), saved |
 | accounts | The single account | login, password_hash, password_set_at |
 | devices | One phone or laptop | name, kind, session_hash, last_seen_at |
@@ -250,7 +271,8 @@ Sixteen tables hold everything. All except accounts, devices, jobs and ai_usage 
 | activity | One event in the activity log | event, is_problem, device_id (empty for the server), device_name, detail, happened_at |
 
 - In messages, conversation_id groups the questions and answers of one conversation, reply_to links an answer to its question, outcome is one of answered, not_answered or failed, and page_id is the page of "Ask about this page".
-- grading_status is one of graded_on_device, self_graded, waiting_for_ai or graded_by_ai.
+- A summary answers a question in Ask: its reply_to is the question, and that question gets no answer in messages. Flashcards made from a summary form a set with from_summary_id; they are created on the device, so they need neither the server nor AI.
+- grading_status is one of graded_on_device, self_graded, waiting_for_ai or graded_by_ai. Flashcards are always self_graded.
 - The questions of a mock exam are the exercises of its set. They join practice once that exam has been handed in, so their solutions are not seen before.
 - During a mock exam, answers are saved in draft_answers and become attempts when the exam is handed in. The answer in an attempt is then fixed. Only the score, feedback and grading status can be added later.
 - The score that counts is override_score, then ai_score, then the device or self score.
@@ -271,6 +293,16 @@ The AI has four jobs: reading pages, answering, writing exercises and grading. W
 5.  The server rejects any exercise with missing fields or a source page that does not exist.
 6.  A second AI call solves each multiple choice and numeric exercise without seeing the solution. If the results differ, the exercise is discarded.
 7.  For open text and code, the second call checks the model solution and points scheme against the source pages.
+
+### Summaries
+
+1.  The cheap first call of every question in Ask also decides whether the user wants an answer or a summary. For a summary it gives a short title and what each entry should hold, for example a term and its definition.
+2.  The server gives the AI every page of the ticked files in batches of about 24,000 characters, one batch per job run, so other work is not held up.
+3.  For each batch the AI returns entries: a section heading, an optional term, a short text in the language of the request, and a source with a quote, using the page refs of that batch only.
+4.  The server checks each quote as in A4 and drops entries without a valid source.
+5.  The server merges the batches: entries with the same term (ignoring case and spacing) become one entry that keeps all sources; sections follow the order of the first page they come from.
+6.  The progress (pages read of pages total) is synced, so the card in Ask shows it. A failed batch is retried once; after that its pages are listed as missing.
+7.  The cost is counted under a new purpose, "Summaries", on the AI spending screen, and stops at the monthly limit like every other AI job.
 
 ### Exercise format
 
@@ -358,5 +390,6 @@ The app answers questions from your files after milestone 4 and creates exercise
 | 6. Mock exams | Exam builder, timer, results by topic | A full exam is taken in flight mode, including closing and reopening the app |
 | 7. Repetition | Due exercises, weak topics, Home screen in use | Due dates follow rule R2 and never pass the exam date |
 | 8. Store apps | Capacitor for iOS and Android | Offline and sync checks pass on a real iPhone and a real Android phone |
+| 9. Summaries and export | Summaries in Ask, summary page, export of answers and summaries as PDF, Markdown, CSV and text, flashcards | "All terms and definitions" on a 100-page slide deck lists terms from all parts of the deck, and every quote is on its page; a summary can be stopped and resumed; the PDF opens on an iPhone and an Android phone; the CSV imports into Anki; flashcards work in flight mode |
 
 Milestone 8 is not part of the first release.
