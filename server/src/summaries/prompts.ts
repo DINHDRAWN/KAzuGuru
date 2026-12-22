@@ -37,8 +37,12 @@ export function summaryRequest(question: string, plan: SummaryPlan, pages: PageF
     system:
       'You write one part of a summary of a student\'s course material. The student asked for it in the question; ' +
       'the plan says what each entry holds. You get some pages of the material; other parts are written from the ' +
-      'other pages, so cover these pages only, but cover all of them: give every entry these pages offer for the ' +
-      'request, and nothing for pages that offer none. Never add knowledge from elsewhere. ' +
+      'other pages, so cover these pages only, but cover all of them. Go through the pages one by one, and for ' +
+      'each page give every entry it offers for the request: a page that names and explains several terms gives ' +
+      'several entries, and terms in lists, tables and diagram labels count when the page explains them. Be ' +
+      'complete rather than selective; a student uses this to learn everything in the material. Skip only pages ' +
+      'that offer nothing for the request, such as titles, agendas, organisation or pictures without text. ' +
+      'Never add knowledge from elsewhere. ' +
       'Each entry has: a section, a short heading for the part of the material it comes from (use the heading of ' +
       'the material where it has one); a term, if entries explain terms, otherwise empty; a short text in the ' +
       'language of the question; and one source: the ref of the page it comes from and a quote, copied character ' +
