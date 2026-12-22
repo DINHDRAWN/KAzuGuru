@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { newId, ValidationError, type Material, type Message } from '@kazuguru/shared';
+import { newId, ValidationError, type Material, type Message, type Summary } from '@kazuguru/shared';
 import { AnswerBlock, QuestionBubble } from '../components/Answer.tsx';
 import { ChatIcon, ChevronDownIcon, ChevronIcon, DocumentIcon, SendIcon } from '../components/Icons.tsx';
 import { LATER } from '../components/Later.tsx';
-import { useConversation, useCourse, useMaterials, useTicked, useTopics } from '../db/hooks.ts';
+import { useConversation, useConversationSummaries, useCourse, useMaterials, useTicked, useTopics } from '../db/hooks.ts';
+import { SummaryCard } from '../components/Summary.tsx';
 import { askQuestion, setTicked } from '../db/messages.ts';
 import { useServerState } from '../sync/hooks.ts';
 
@@ -55,6 +56,7 @@ export function AskPanel() {
   const allMaterials = useMaterials(courseId);
   const topics = useTopics(courseId);
   const messages = useConversation(conversationId);
+  const summaries = useConversationSummaries(conversationId);
   const stored = useTicked(courseId);
   const server = useServerState();
   const [chosen, setChosen] = useState<string[] | null>(null);
@@ -71,8 +73,9 @@ export function AskPanel() {
 
   const pageFile = params.get('file');
   const pageId = params.get('page');
-  const count = messages?.length ?? 0;
-  const loaded = course !== undefined && allMaterials !== undefined && topics !== undefined && messages !== undefined && stored !== undefined;
+  const count = (messages?.length ?? 0) + (summaries?.length ?? 0);
+  const loaded =
+    course !== undefined && allMaterials !== undefined && topics !== undefined && messages !== undefined && summaries !== undefined && stored !== undefined;
 
   useEffect(() => {
     const element = dialog.current;
@@ -198,6 +201,7 @@ export function AskPanel() {
         ) : (
           <Conversation
             messages={messages}
+            summaries={summaries!}
             materials={materials}
             waiting={server?.status === 'away'}
             onSearchAll={(q) => {
@@ -264,6 +268,8 @@ export function AskBar({ courseId }: { courseId: string }) {
 /** Ideas to start, made from the user's own topics and files, without the AI. */
 function ideas(topics: string[], files: Material[]): string[] {
   const result: string[] = [];
+  // S1: a summary of a file.
+  if (files[0]) result.push(`All terms and definitions in ${files[0].name}`);
   if (topics[0]) result.push(`Summarise ${topics[0]} in five points`);
   if (topics[1] ?? topics[0]) result.push(`What do I need to know about ${topics[1] ?? topics[0]}?`);
   if (files[0]) result.push(`Explain the hardest terms in ${files[0].name}`);
@@ -337,6 +343,7 @@ function Start(props: {
 
 function Conversation(props: {
   messages: Message[];
+  summaries: Summary[];
   materials: Material[];
   waiting: boolean;
   onSearchAll: (question: Message) => void;
@@ -344,14 +351,19 @@ function Conversation(props: {
 }) {
   const questions = props.messages.filter((m) => m.role === 'user');
   const answers = new Map(props.messages.filter((m) => m.role === 'assistant' && m.reply_to).map((m) => [m.reply_to!, m]));
+  // S1: a question that wants a summary gets one instead of an answer.
+  const summaries = new Map(props.summaries.map((s) => [s.reply_to, s]));
   return (
     <div className="ask-conversation">
       {questions.map((question) => {
         const answer = answers.get(question.id);
+        const summary = summaries.get(question.id);
         return (
           <div key={question.id} className="ask-turn">
             <QuestionBubble text={question.text} />
-            {answer ? (
+            {summary ? (
+              <SummaryCard summary={summary} materials={props.materials} />
+            ) : answer ? (
               <AnswerBlock
                 answer={answer}
                 question={question}

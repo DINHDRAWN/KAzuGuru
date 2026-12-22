@@ -50,3 +50,34 @@ export async function deleteCourseSummaries(courseId: string): Promise<void> {
   const summaries = await db.summaries.where('course_id').equals(courseId).filter((s) => s.deleted_at === null).toArray();
   for (const summary of summaries) await change<Summary>('summaries', summary.id, { deleted_at: changeTime().now });
 }
+
+/** "Slides 2.pdf, pages 9–16" for each file with missing pages (S6). */
+export async function missingPages(pageIds: string[]): Promise<string[]> {
+  if (pageIds.length === 0) return [];
+  const pages = (await db.pages.bulkGet(pageIds)).filter((p) => p !== undefined);
+  const byFile = new Map<string, number[]>();
+  for (const page of pages) byFile.set(page.material_id, [...(byFile.get(page.material_id) ?? []), page.page_number]);
+  const lines: string[] = [];
+  for (const [materialId, numbers] of byFile) {
+    const file = (await db.materials.get(materialId))?.name ?? 'A file';
+    lines.push(`${file}, ${pageRanges(numbers)}`);
+  }
+  // Pages not on this device yet are counted.
+  const unknown = pageIds.length - pages.length;
+  if (unknown > 0) lines.push(`${unknown} more ${unknown === 1 ? 'page' : 'pages'}`);
+  return lines;
+}
+
+/** [9, 10, 11, 14] → "pages 9–11 and 14"; [3] → "page 3". */
+export function pageRanges(numbers: number[]): string {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; ) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j]! + 1) j++;
+    parts.push(i === j ? `${sorted[i]}` : `${sorted[i]}–${sorted[j]}`);
+    i = j + 1;
+  }
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]!;
+  return `${sorted.length === 1 ? 'page' : 'pages'} ${list}`;
+}

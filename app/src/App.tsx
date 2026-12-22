@@ -18,6 +18,7 @@ import { SavedAnswer, SavedAnswers } from './screens/Saved.tsx';
 import { NewCourse } from './screens/NewCourse.tsx';
 import { Settings } from './screens/Settings.tsx';
 import { SourcePage } from './screens/SourcePage.tsx';
+import { SummaryPage, SummarySource } from './screens/Summary.tsx';
 import { Sync } from './screens/Sync.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { useSession } from './sync/hooks.ts';
@@ -62,6 +63,8 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/saved', element: <SavedAnswers /> },
       { path: '/courses/:courseId/answers/:answerId', element: <SavedAnswer /> },
       { path: '/courses/:courseId/answers/:answerId/sources/:number', element: <AskSource /> },
+      { path: '/courses/:courseId/summaries/:summaryId', element: <SummaryPage /> },
+      { path: '/courses/:courseId/summaries/:summaryId/sources/:number', element: <SummarySource /> },
       { path: '/sync', element: <Sync /> },
       { path: '/settings', element: <Settings /> },
       { path: '/settings/activity', element: <Activity /> },

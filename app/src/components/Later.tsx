@@ -29,4 +29,5 @@ export const LATER = {
   needsServer: 'Adding material needs a connection to your server. Try again when you are online.',
   createNeedsServer: 'Creating exercises needs a connection to your server. Exercises already here can be practised without it.',
   askNeedsServer: 'Asking a new question needs a connection to your server. Saved answers can be read without it.',
+  summaryNeedsServer: 'Continuing a summary needs a connection to your server. The finished part can be read without it.',
 } as const;

@@ -7,7 +7,8 @@ import { getMessage, getTicked, listConversation, listSaved, shownSources } from
 import { getAttempt, getExercise, getPhoto, getSet, openSets, practiceExercises } from './exercises.ts';
 import { examExercises, getExam, getRun, listExams, listRuns, runAttempts } from './exams.ts';
 import { dueExercises, topicStats, weakestTopics } from './repetition.ts';
-import type { Message } from '@kazuguru/shared';
+import type { MessageSource } from '@kazuguru/shared';
+import { getSummary, listConversationSummaries, listSavedSummaries, missingPages } from './summaries.ts';
 
 /** Screens read through these hooks, so they update by themselves when the local data changes. */
 
@@ -74,7 +75,26 @@ export function useSaved(courseId: string | undefined) {
 }
 
 /** The sources of an answer that may be shown (rule 4), with their pages. */
-export function useShownSources(answer: Message | null | undefined) {
+/** S5: the summaries of a conversation in Ask. */
+export function useConversationSummaries(conversationId: string | undefined) {
+  return useLiveQuery(async () => (conversationId ? listConversationSummaries(conversationId) : []), [conversationId]);
+}
+
+/** undefined while loading, null if the summary does not exist (any more). */
+export function useSummary(id: string | undefined) {
+  return useLiveQuery(async () => (id ? ((await getSummary(id)) ?? null) : null), [id]);
+}
+
+export function useSavedSummaries(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? listSavedSummaries(courseId) : []), [courseId]);
+}
+
+/** S6: the pages a summary could not read, by file: "Slides 2.pdf, pages 9–16". */
+export function useMissingPages(summary: { id: string; missing_pages: string[] } | null | undefined) {
+  return useLiveQuery(async () => (summary ? missingPages(summary.missing_pages) : []), [summary?.id, summary?.missing_pages.join()]);
+}
+
+export function useShownSources(answer: { id: string; updated_at: string; sources: MessageSource[] } | null | undefined) {
   return useLiveQuery(async () => (answer ? shownSources(answer) : []), [answer?.id, answer?.updated_at]);
 }
 

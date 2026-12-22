@@ -12,7 +12,8 @@ import type { AiModelRole, AiProvider, AiRequest, AiUsage } from './provider.ts'
  *   a summary or a cheat sheet wants a summary (S1).
  * - Summaries: each sentence "X is …" on a page becomes the term X with that sentence as its text
  *   and quote, in a section named after the page's first line. A page with "FAILBATCH" makes the
- *   batch fail; "INVENT" adds an entry whose quote is on no page.
+ *   batch fail; "INVENT" adds an entry whose quote is on no page; "SLOWBATCH" makes each batch take
+ *   1.5 seconds, so a test can press Stop while it is written.
  * - Answers: the sentence of the given pages that shares the most longer words with the question,
  *   quoted as its source; with fewer than two shared words the pages do not answer it. A question
  *   containing "INVENT" also gets a statement with an invented quote, which the check must remove.
@@ -122,7 +123,10 @@ export class FakeProvider implements AiProvider {
     this.requests.push(request);
     await new Promise((resolve) => setTimeout(resolve, 10));
     const text = request.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n');
-    if (text.includes('<summary_batch>')) return { data: schema.parse(fakeSummaryBatch(text)), usage: this.usage(request) };
+    if (text.includes('<summary_batch>')) {
+      if (text.includes('SLOWBATCH')) await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return { data: schema.parse(fakeSummaryBatch(text)), usage: this.usage(request) };
+    }
     if (text.includes('<plan_exam>')) return { data: schema.parse(fakePlan(text)), usage: this.usage(request) };
     if (text.includes('<write_exercises>')) return { data: schema.parse(this.fakeWrite(text)), usage: this.usage(request) };
     if (text.includes('<exercises_to_check>')) return { data: schema.parse(fakeCheck(text)), usage: this.usage(request) };

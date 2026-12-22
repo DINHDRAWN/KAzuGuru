@@ -112,11 +112,11 @@ export interface ShownSource extends MessageSource {
 }
 
 /**
- * The sources of an answer as they may be shown. Rule 4: a source whose quote cannot be found on
- * its page is left out. The server has checked every quote already; this checks again here,
- * where the page is shown, in case a page has changed since.
+ * The sources of an answer or a summary as they may be shown. Rule 4: a source whose quote cannot
+ * be found on its page is left out. The server has checked every quote already; this checks again
+ * here, where the page is shown, in case a page has changed since.
  */
-export async function shownSources(answer: Message): Promise<ShownSource[]> {
+export async function shownSources(answer: { sources: MessageSource[] }): Promise<ShownSource[]> {
   const result: ShownSource[] = [];
   for (const source of answer.sources) {
     const page = await db.pages.get(source.page_id);

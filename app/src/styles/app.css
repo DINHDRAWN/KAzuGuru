@@ -2601,3 +2601,126 @@ li:first-child > .export-row {
     break-inside: avoid;
   }
 }
+
+/* ---------- Summaries (S2, S5, S6; screens 36 and 37) ---------- */
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.summary-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.summary-card-head > svg:first-child {
+  margin-top: 1px;
+  color: var(--primary-text);
+}
+
+.summary-card-link > svg:last-child {
+  align-self: center;
+  color: var(--muted);
+}
+
+.summary-card-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-card-title {
+  font-weight: 600;
+}
+
+.summary-card-detail,
+.summary-card-note {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.summary-card-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-progress .progress {
+  margin-top: 0;
+}
+
+.summary-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.summary-row {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+}
+
+.summary-row:first-child {
+  border-top: 0;
+}
+
+.summary-row-main {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 10px 16px;
+}
+
+.summary-term {
+  font-weight: 600;
+}
+
+.summary-text {
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+/* The source numbers sit right of the red margin line, in mono, and open the source page. */
+.summary-margin {
+  flex: none;
+  width: 64px;
+  border-left: 2px solid var(--margin-rule);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-number {
+  min-width: 44px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 16px/20px var(--font-mono);
+  color: var(--primary-text);
+  text-decoration: none;
+}
+
+.summary-section:first-of-type {
+  padding-top: 12px;
+}
