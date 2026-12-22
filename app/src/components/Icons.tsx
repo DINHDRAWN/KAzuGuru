@@ -171,3 +171,30 @@ export const ClockIcon = (p: P) => (
     <path d="M12 8v4l3 2" />
   </Icon>
 );
+
+export const ExportIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <path d="M12 15V3M7 8l5-5 5 5" />
+    <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+  </Icon>
+);
+
+export const HashIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18" />
+  </Icon>
+);
+
+export const CardsIcon = (p: P) => (
+  <Icon size={20} {...p}>
+    <rect x="3" y="7" width="14" height="14" rx="2" />
+    <path d="M7 3h12a2 2 0 0 1 2 2v12" />
+  </Icon>
+);
+
+export const CopyIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M15 9V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4" />
+  </Icon>
+);

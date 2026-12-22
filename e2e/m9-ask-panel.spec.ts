@@ -47,7 +47,8 @@ test('Ask opens as a panel over the course and keeps its conversation during the
 
   // A new visit to the course starts a new conversation.
   await page.goto('/courses');
-  await page.getByRole('link', { name: /Statistics/ }).click();
+  await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /^Statistics/ }).click();
   await openAsk(page);
   await expect(page.locator('.ask-turn')).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Ideas to start' })).toBeVisible();

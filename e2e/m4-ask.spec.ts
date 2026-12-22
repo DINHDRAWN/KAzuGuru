@@ -77,8 +77,10 @@ test('saves answers, which can be read offline with the passage highlighted (A2,
   // The saved answer, its sources and the page are on this device.
   // A new visit to the course starts a new conversation, which links to the saved answers.
   await page.getByRole('button', { name: 'Close Ask' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ask' })).toBeHidden();
   await page.getByRole('link', { name: 'Back to courses' }).click();
-  await page.getByRole('link', { name: /Statistics/ }).click();
+  await expect(page.getByRole('heading', { name: 'Courses', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: /^Statistics/ }).click();
   await openAsk(page);
   await page.getByRole('link', { name: 'Saved' }).click();
   await expect(page.getByRole('heading', { name: 'Saved answers', level: 1 })).toBeVisible();

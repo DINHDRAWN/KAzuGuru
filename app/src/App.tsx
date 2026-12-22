@@ -21,6 +21,7 @@ import { SourcePage } from './screens/SourcePage.tsx';
 import { Sync } from './screens/Sync.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { useSession } from './sync/hooks.ts';
+import { PrintHost } from './components/PrintDoc.tsx';
 
 /** The app requires a login (SPEC, Security). Until then, and after a new password, only Log in shows. */
 function Root() {
@@ -31,6 +32,7 @@ function Root() {
     <>
       <Outlet />
       <ScrollRestoration />
+      <PrintHost />
     </>
   );
 }

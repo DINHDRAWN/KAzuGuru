@@ -1702,13 +1702,19 @@ li + li > .idea-row {
 
 .answer-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 48px;
   gap: 8px;
 }
 
+.answer-actions .export-button {
+  padding: 0;
+}
+
 .answer-actions .btn {
-  padding: 0 8px;
+  gap: 6px;
+  padding: 0 6px;
   font-size: 15px;
+  white-space: nowrap;
 }
 
 .not-answered {
@@ -2455,4 +2461,143 @@ li + li > .idea-row {
 /* A low score or points lost, right of the margin line (DESIGN.md: correction). */
 .row-margin-low {
   color: var(--correction);
+}
+
+/* ---------- Export sheet (X1–X5, screen 38) ---------- */
+
+.export-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+li:first-child > .export-row {
+  border-top: 0;
+}
+
+.export-icon {
+  display: flex;
+  color: var(--primary-text);
+}
+
+.export-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.export-title {
+  font-weight: 600;
+}
+
+.export-detail {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.export-row > svg:last-child {
+  color: var(--muted);
+}
+
+.sheet .note:empty {
+  display: none;
+}
+
+/* ---------- The printed export (X1, screen 39) ---------- */
+
+.print-doc {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 48pt 56pt 40pt;
+
+    @bottom-right {
+      content: 'Page ' counter(page) ' of ' counter(pages);
+      font: 9pt/12pt var(--font-text);
+      color: var(--page-muted);
+    }
+    @bottom-left {
+      font: 9pt/12pt var(--font-text);
+      color: var(--page-muted);
+    }
+  }
+
+  html,
+  body {
+    background: var(--page) !important;
+    color: var(--page-ink);
+    color-scheme: light;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .print-doc {
+    display: block;
+    color: var(--page-ink);
+    font-family: var(--font-text);
+  }
+
+  .print-title {
+    font-size: 22pt;
+    line-height: 28pt;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .print-meta {
+    margin: 4pt 0 14pt;
+    font-size: 11pt;
+    line-height: 16pt;
+    color: var(--page-muted);
+  }
+
+  .print-heading {
+    margin: 16pt 0 8pt;
+    padding-bottom: 4pt;
+    border-bottom: 1px solid var(--page-line);
+    font-size: 13pt;
+    line-height: 18pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+
+  .print-entry {
+    margin: 0 0 7pt;
+    font-size: 11.5pt;
+    line-height: 17pt;
+    white-space: pre-line;
+    break-inside: avoid;
+  }
+
+  .print-number {
+    font: 600 8pt/0 var(--font-mono);
+    color: var(--page-muted);
+  }
+
+  .print-sources {
+    margin: 0;
+    padding-left: 16pt;
+    font-size: 9.5pt;
+    line-height: 14pt;
+    color: var(--page-muted);
+  }
+
+  .print-sources li {
+    margin: 0 0 4pt;
+    break-inside: avoid;
+  }
 }

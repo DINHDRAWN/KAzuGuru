@@ -5,7 +5,9 @@ import { useShownSources } from '../db/hooks.ts';
 import { setSaved } from '../db/messages.ts';
 import { createSet } from '../db/exercises.ts';
 import { useServerState } from '../sync/hooks.ts';
-import { CheckIcon, ChevronIcon, FlagIcon, PlusIcon } from './Icons.tsx';
+import { CheckIcon, ChevronIcon, ExportIcon, FlagIcon, PlusIcon } from './Icons.tsx';
+import { ExportSheet } from './ExportSheet.tsx';
+import { answerExport } from '../db/exports.ts';
 import { LATER, LaterNote, useLaterNote } from './Later.tsx';
 
 /** A question as the user asked it. */
@@ -44,6 +46,7 @@ export function AnswerBlock(props: {
   const sources = useShownSources(answer);
   const [selected, setSelected] = useState<number | null>(null);
   const [note, showNote] = useLaterNote();
+  const [exporting, setExporting] = useState(false);
   const server = useServerState();
   const navigate = useNavigate();
 
@@ -132,8 +135,17 @@ export function AnswerBlock(props: {
           {answer.saved ? <CheckIcon /> : <FlagIcon />}
           {answer.saved ? 'Saved' : 'Save answer'}
         </button>
+        <button type="button" className="btn btn-secondary export-button" aria-label="Export answer" aria-haspopup="dialog" onClick={() => setExporting(true)}>
+          <ExportIcon />
+        </button>
       </div>
       <LaterNote note={note} id={`note-${answer.id}`} />
+      <ExportSheet
+        open={exporting}
+        onClose={() => setExporting(false)}
+        subtitle="This answer, with its sources"
+        doc={() => answerExport(answer, question)}
+      />
     </div>
   );
 }

@@ -24,6 +24,9 @@
   --highlight: #ffe88f;
   --page: #ffffff;
   --page-ink: #131b2e;
+  /* The printed export (screen 39): secondary text and rules on the white page. */
+  --page-muted: #525d76;
+  --page-line: #d5dce8;
   --scrim: rgb(5 8 16 / 0.72);
 
   --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
@@ -31,4 +34,12 @@
 
   --radius: 8px;
   --side: 20px;
+}
+
+/* The printed export (screen 39) is white, also in the page margins: browsers would otherwise paint
+   them in the dark colour scheme. Custom properties do not reach @page, so the value is here. */
+@media print {
+  @page {
+    background: #ffffff;
+  }
 }
