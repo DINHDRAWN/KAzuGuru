@@ -2724,3 +2724,21 @@ li:first-child > .export-row {
 .summary-section:first-of-type {
   padding-top: 12px;
 }
+
+button.icon-button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* Screen 37: Export, and Practise as flashcards (S7), side by side. */
+.summary-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 8px;
+}
+
+.summary-actions > :only-child {
+  grid-column: 1 / -1;
+}

@@ -56,6 +56,8 @@ export function SubScreen(props: {
   title: string;
   back: { to: string; label: string };
   action?: ReactNode;
+  /** At the right end of the header, after the title, such as Export. */
+  after?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -67,6 +69,7 @@ export function SubScreen(props: {
           <BackIcon />
         </Link>
         {props.action}
+        {props.after}
       </header>
       <main className="screen-main">{props.children}</main>
       {props.footer && <footer className="screen-footer">{props.footer}</footer>}

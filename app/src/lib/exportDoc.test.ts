@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerDoc, escapeMarkdown, fileName, longDate, toMarkdown, toPlainText, type ExportDoc } from './exportDoc.ts';
+import { answerDoc, csvField, escapeMarkdown, fileName, longDate, toFlashcardsCsv, toMarkdown, toPlainText, type ExportDoc } from './exportDoc.ts';
 
 const sources = [
   { number: 1, file: 'Script.pdf', page: 12, quote: 'Two variables are correlated if they vary together.' },
@@ -82,5 +82,42 @@ describe('names and dates', () => {
     expect(fileName('Does a correlation prove: cause/effect?', 'md')).toBe('Does a correlation prove cause effect.md');
     expect(fileName('Übung: Lösungen', 'pdf')).toBe('Übung Lösungen.pdf');
     expect(fileName('???', 'csv')).toBe('KAzuGuru.csv');
+  });
+});
+
+describe('flashcards as CSV for Anki or Quizlet (X3)', () => {
+  it('writes one quoted row per term: term, definition, "file, page"', () => {
+    const csv = toFlashcardsCsv([
+      { term: 'Token', definition: 'The smallest unit of text a model reads, often part of a word.', sources: [{ number: 1, file: 'Slides 2.pdf', page: 4, quote: 'q' }] },
+      {
+        term: 'Context window',
+        definition: 'The largest number of tokens a model can take in at once.',
+        sources: [
+          { number: 4, file: 'Slides 2.pdf', page: 9, quote: 'q' },
+          { number: 7, file: 'Script.pdf', page: 30, quote: 'q' },
+        ],
+      },
+    ]);
+    expect(csv).toBe(
+      '"Token","The smallest unit of text a model reads, often part of a word.","Slides 2.pdf, page 4"\r\n' +
+        '"Context window","The largest number of tokens a model can take in at once.","Slides 2.pdf, page 9; Script.pdf, page 30"\r\n',
+    );
+  });
+
+  it('doubles quotes and keeps line breaks inside the quoted field', () => {
+    expect(csvField('A "quoted" word')).toBe('"A ""quoted"" word"');
+    expect(csvField('Two\nlines')).toBe('"Two\nlines"');
+  });
+
+  it('stops spreadsheets from running a field as a formula', () => {
+    expect(csvField('=HYPERLINK("http://x")')).toBe('"\'=HYPERLINK(""http://x"")"');
+    expect(csvField('+1')).toBe('"\'+1"');
+    expect(csvField('-x')).toBe('"\'-x"');
+    expect(csvField('@SUM(A1)')).toBe('"\'@SUM(A1)"');
+    expect(csvField('Plain = fine')).toBe('"Plain = fine"');
+  });
+
+  it('is empty without terms', () => {
+    expect(toFlashcardsCsv([])).toBe('');
   });
 });

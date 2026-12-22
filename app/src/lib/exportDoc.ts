@@ -164,3 +164,30 @@ export function fileName(title: string, extension: string): string {
     .trim();
   return `${base || 'KAzuGuru'}.${extension}`;
 }
+
+/** One flashcard of a summary: its term, its definition and where it is from. */
+export interface FlashcardRow {
+  term: string;
+  definition: string;
+  sources: ExportSource[];
+}
+
+/**
+ * A CSV field: always quoted, quotes doubled, and a field that starts with =, +, - or @ gets a
+ * leading ', so a spreadsheet does not run it as a formula.
+ */
+export function csvField(text: string): string {
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
+ * X3: the terms of a summary as a CSV file for Anki or Quizlet: term, definition, and the source
+ * as "file, page". No header row, so every row becomes a card.
+ */
+export function toFlashcardsCsv(rows: FlashcardRow[]): string {
+  return rows
+    .map((row) => [row.term, row.definition, row.sources.map(sourcePlace).join('; ')].map(csvField).join(','))
+    .join('\r\n')
+    .concat(rows.length > 0 ? '\r\n' : '');
+}

@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { ExportSheet } from '../components/ExportSheet.tsx';
+import { ExportIcon } from '../components/Icons.tsx';
+import { summaryCsv, summaryExport } from '../db/exports.ts';
 import type { Summary } from '@kazuguru/shared';
 import { SubScreen } from '../components/Screens.tsx';
-import { summaryCount, summaryFiles, summaryPath, SummaryNotes, SummaryProgress } from '../components/Summary.tsx';
+import { summaryCount, summaryFiles, summaryPath, summaryTerms, SummaryNotes, SummaryProgress } from '../components/Summary.tsx';
 import { useCourse, useMaterials, useShownSources, useSummary } from '../db/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { SourcePageView } from './AskSource.tsx';
@@ -29,6 +33,7 @@ export function SummaryPage() {
   const summary = useSummary(summaryId);
   const materials = useMaterials(courseId);
   const sources = useShownSources(summary);
+  const [exporting, setExporting] = useState(false);
 
   if (course === undefined || summary === undefined || materials === undefined || sources === undefined) return null;
   if (course === null || summary === null) return <CourseNotFound />;
@@ -42,6 +47,9 @@ export function SummaryPage() {
         .filter((entry) => entry.sources.length > 0),
     }))
     .filter((section) => section.entries.length > 0);
+  const hasEntries = sections.length > 0;
+  const terms = summaryTerms(summary).filter((e) => e.sources.some((n) => shown.has(n))).length;
+  const openExport = () => setExporting(true);
 
   return (
     <SubScreen
@@ -54,6 +62,23 @@ export function SummaryPage() {
             {summaryFiles(summary, materials)} · {summaryCount(summary)}
           </span>
         </div>
+      }
+      after={
+        hasEntries && (
+          <button type="button" className="icon-link icon-button" aria-label="Export summary" aria-haspopup="dialog" onClick={openExport}>
+            <ExportIcon size={24} />
+          </button>
+        )
+      }
+      footer={
+        hasEntries && (
+          <div className="summary-actions">
+            <button type="button" className="btn btn-secondary" aria-haspopup="dialog" onClick={openExport}>
+              <ExportIcon />
+              Export
+            </button>
+          </div>
+        )
       }
     >
       {summary.status === 'writing' && (
@@ -87,6 +112,13 @@ export function SummaryPage() {
           </ul>
         </section>
       ))}
+      <ExportSheet
+        open={exporting}
+        onClose={() => setExporting(false)}
+        subtitle={`${summary.title}, with sources`}
+        doc={() => summaryExport(summary)}
+        flashcards={{ count: terms, csv: () => summaryCsv(summary) }}
+      />
     </SubScreen>
   );
 }
