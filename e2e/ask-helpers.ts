@@ -19,6 +19,20 @@ export async function courseWithFiles(page: Page, name: string, files: { name: s
   return courseId;
 }
 
+/** A9: the Ask bar at the bottom of the course opens the Ask panel. */
+export async function openAsk(page: Page) {
+  await page.getByRole('link', { name: 'Ask about this course' }).click();
+  await expect(page.getByRole('dialog', { name: 'Ask' })).toBeVisible();
+}
+
+/** Ticks or unticks files in "Answer from these files", behind the "n of m files" button. */
+export async function chooseFiles(page: Page, files: string[]) {
+  await page.getByRole('button', { name: /^\d+ of \d+ files$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Answer from these files' });
+  for (const file of files) await dialog.getByRole('button', { name: file }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+}
+
 export async function askInApp(page: Page, question: string) {
   await page.getByLabel('Your question').fill(question);
   await page.getByRole('button', { name: 'Send question' }).click();

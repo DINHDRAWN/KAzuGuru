@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Outlet, useNavigate, useParams, useSearchParams } from 'react-router';
 import { examResult, timeLeftMs, type Course as CourseRecord, type Material, type Topic } from '@kazuguru/shared';
-import { ChatIcon, CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.tsx';
+import { CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.tsx';
+import { AskBar } from './Ask.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
@@ -35,6 +36,7 @@ export function Course() {
           Edit
         </Link>
       }
+      footer={materials.length > 0 ? <AskBar courseId={course.id} /> : undefined}
     >
       <div>
         <h1 className="subpage-title">{course.name}</h1>
@@ -48,6 +50,7 @@ export function Course() {
       ) : (
         <InUse course={course} topics={topics} materials={materials} />
       )}
+      <Outlet />
     </SubScreen>
   );
 }
@@ -147,6 +150,14 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
     ['exams', 'Mock exams'],
   ];
 
+  // Screen 17: Practise and Create side by side; Ask is the bar at the bottom (A9).
+  const create = (
+    <Link to={`/courses/${course.id}/create`} className="btn btn-secondary">
+      <PlusIcon />
+      Create
+    </Link>
+  );
+
   return (
     <>
       <div className="course-actions">
@@ -174,33 +185,27 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
             >
               Start a new practice
             </button>
+            {create}
           </>
         ) : (
-          <button
-            type="button"
-            className="btn btn-primary"
-            aria-describedby="course-note"
-            onClick={() =>
-              due && due.length > 0
-                ? navigate(`/courses/${course.id}/practice?due=1`)
-                : exercises && exercises.length > 0
-                  ? navigate(`/courses/${course.id}/practice`)
-                  : showNote(LATER.practise)
-            }
-          >
-            {due && due.length > 0 ? `Practise, ${due.length} due` : 'Practise'}
-          </button>
+          <div className="course-actions-row">
+            <button
+              type="button"
+              className="btn btn-primary"
+              aria-describedby="course-note"
+              onClick={() =>
+                due && due.length > 0
+                  ? navigate(`/courses/${course.id}/practice?due=1`)
+                  : exercises && exercises.length > 0
+                    ? navigate(`/courses/${course.id}/practice`)
+                    : showNote(LATER.practise)
+              }
+            >
+              {due && due.length > 0 ? `Practise, ${due.length} due` : 'Practise'}
+            </button>
+            {create}
+          </div>
         )}
-        <div className="course-actions-row">
-          <Link to={`/courses/${course.id}/create`} className="btn btn-secondary">
-            <PlusIcon />
-            Create
-          </Link>
-          <Link to={`/courses/${course.id}/ask`} className="btn btn-secondary">
-            <ChatIcon />
-            Ask
-          </Link>
-        </div>
         <LaterNote note={note} id="course-note" />
       </div>
 

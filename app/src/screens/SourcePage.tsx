@@ -41,6 +41,7 @@ export function SourcePage() {
         <>
           <Link
             to={`/courses/${course.id}/ask?file=${material.id}${page ? `&page=${page.id}` : ''}`}
+            state={{ returnBack: true }}
             className="btn btn-primary"
           >
             <ChatIcon />

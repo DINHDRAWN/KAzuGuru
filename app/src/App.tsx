@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-
 import { Activity } from './screens/Activity.tsx';
 import { AddMaterial } from './screens/AddMaterial.tsx';
 import { AiSpending } from './screens/AiSpending.tsx';
-import { Ask, AskNew } from './screens/Ask.tsx';
+import { AskNew, AskPanel } from './screens/Ask.tsx';
 import { AskSource } from './screens/AskSource.tsx';
 import { Course } from './screens/Course.tsx';
 import { Courses } from './screens/Courses.tsx';
@@ -42,7 +42,8 @@ export const router = createBrowserRouter([
       { path: '/', element: <Home /> },
       { path: '/courses', element: <Courses /> },
       { path: '/courses/new', element: <NewCourse /> },
-      { path: '/courses/:courseId', element: <Course /> },
+      // A9: Ask is a panel over the course, so the course stays underneath it.
+      { path: '/courses/:courseId', element: <Course />, children: [{ path: 'ask/:conversationId', element: <AskPanel /> }] },
       { path: '/courses/:courseId/edit', element: <EditCourse /> },
       { path: '/courses/:courseId/topics', element: <Topics /> },
       { path: '/courses/:courseId/material/new', element: <AddMaterial /> },
@@ -56,7 +57,6 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/exams/:examId/runs/:runId/results', element: <ExamResults /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId/answers', element: <ExamAnswers /> },
       { path: '/courses/:courseId/ask', element: <AskNew /> },
-      { path: '/courses/:courseId/ask/:conversationId', element: <Ask /> },
       { path: '/courses/:courseId/saved', element: <SavedAnswers /> },
       { path: '/courses/:courseId/answers/:answerId', element: <SavedAnswer /> },
       { path: '/courses/:courseId/answers/:answerId/sources/:number', element: <AskSource /> },

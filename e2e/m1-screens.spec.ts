@@ -228,7 +228,7 @@ test('buttons explain why they cannot be used yet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Practise', exact: true })).toHaveAccessibleDescription(/No exercises yet/);
   await page.getByRole('button', { name: 'Mock exams' }).click();
   await expect(page.getByRole('link', { name: 'Create mock exam' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ask', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ask about this course' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible();
 });
 

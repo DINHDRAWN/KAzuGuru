@@ -1,6 +1,6 @@
 /** Milestone 4: Ask (A1–A7) with the fake AI on the Docker test stack. */
 import { ASK_FILE, askCoursePages } from './ask-course.ts';
-import { askInApp, courseWithFiles, shownSources, turn } from './ask-helpers.ts';
+import { askInApp, chooseFiles, courseWithFiles, openAsk, shownSources, turn } from './ask-helpers.ts';
 import { expect, query, test } from './fixtures.ts';
 import { makePdf } from './pdf.ts';
 
@@ -24,10 +24,10 @@ test('answers only from the ticked files, and offers to search all of them (A1, 
     { name: ASK_FILE, buffer: makePdf(askCoursePages()) },
     { name: SHEET, buffer: sheetPdf() },
   ]);
-  await page.getByRole('link', { name: 'Ask', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '2/2' })).toBeVisible();
-  await page.getByRole('button', { name: SHEET, pressed: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '1/2' })).toBeVisible();
+  await openAsk(page);
+  await expect(page.getByRole('button', { name: '2 of 2 files' })).toBeVisible();
+  await chooseFiles(page, [SHEET]);
+  await expect(page.getByRole('button', { name: '1 of 2 files' })).toBeVisible();
 
   await askInApp(page, 'Why do ice cream sales and sunburn rise in hot weather?');
   const first = turn(page, 0);
@@ -55,7 +55,7 @@ test('answers only from the ticked files, and offers to search all of them (A1, 
 test('saves answers, which can be read offline with the passage highlighted (A2, A3, A7)', async ({ page, context, account }) => {
   test.setTimeout(120_000);
   const courseId = await courseWithFiles(page, 'Statistics', [{ name: ASK_FILE, buffer: makePdf(askCoursePages()) }]);
-  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  await openAsk(page);
   await askInApp(page, 'Is the median robust against outliers, unlike the mean?');
   await shownSources(page, 0);
 
@@ -75,8 +75,11 @@ test('saves answers, which can be read offline with the passage highlighted (A2,
   }).toPass({ timeout: 30_000 });
 
   // The saved answer, its sources and the page are on this device.
-  await page.getByRole('link', { name: 'Back to the course' }).click();
-  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  // A new visit to the course starts a new conversation, which links to the saved answers.
+  await page.getByRole('button', { name: 'Close Ask' }).click();
+  await page.getByRole('link', { name: 'Back to courses' }).click();
+  await page.getByRole('link', { name: /Statistics/ }).click();
+  await openAsk(page);
   await page.getByRole('link', { name: 'Saved' }).click();
   await expect(page.getByRole('heading', { name: 'Saved answers', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: /Is the median robust against outliers, unlike the mean\?/ }).click();
@@ -103,8 +106,13 @@ test('"Ask about this page" asks about its file and always gives the AI that pag
   const material = (await query<{ id: string }>('select id from materials where user_id = $1 and name = $2', [account.id, ASK_FILE]))[0]!;
   await page.goto(`/courses/${courseId}/materials/${material.id}/pages/12`);
   await page.getByRole('link', { name: 'Ask about this page' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '1/2' })).toBeVisible();
-  await expect(page.getByRole('button', { name: ASK_FILE, pressed: true })).toBeVisible();
+  // A9: the same panel, with only the page's file ticked.
+  await expect(page.getByRole('dialog', { name: 'Ask' })).toBeVisible();
+  await page.getByRole('button', { name: '1 of 2 files' }).click();
+  const files = page.getByRole('dialog', { name: 'Answer from these files' });
+  await expect(files.getByRole('button', { name: ASK_FILE, pressed: true })).toBeVisible();
+  await expect(files.getByRole('button', { name: SHEET, pressed: false })).toBeVisible();
+  await files.getByRole('button', { name: 'Done' }).click();
 
   await askInApp(page, 'What does a z-score tell about an observation?');
   const sources = await shownSources(page, 0);

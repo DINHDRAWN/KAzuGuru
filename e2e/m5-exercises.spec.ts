@@ -1,7 +1,7 @@
 /** Milestone 5: creating, grading and downloading, with the fake AI on the Docker test stack. */
 import type { Page } from '@playwright/test';
 import { ASK_FILE, askCoursePages } from './ask-course.ts';
-import { askInApp, courseWithFiles, shownSources } from './ask-helpers.ts';
+import { askInApp, courseWithFiles, openAsk, shownSources } from './ask-helpers.ts';
 import { expect, query, test } from './fixtures.ts';
 import { makePdf } from './pdf.ts';
 
@@ -100,7 +100,7 @@ test('a code answer has line numbers and a row of keys (DESIGN.md)', async ({ pa
 test('an answer becomes an exercise with one tap (A8)', async ({ page }) => {
   test.setTimeout(120_000);
   await courseWithFiles(page, 'Statistics', [{ name: ASK_FILE, buffer: makePdf(askCoursePages()) }]);
-  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  await openAsk(page);
   await askInApp(page, 'Is the median robust against outliers, unlike the mean?');
   await shownSources(page, 0);
   await page.getByRole('button', { name: 'Make exercise' }).click();

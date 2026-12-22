@@ -6,16 +6,18 @@
  * from question to checked sources. `npm run check:ask` asks the same questions to the real AI.
  */
 import { ANSWERABLE, ASK_FILE, askCoursePages, askPageText, UNANSWERABLE } from './ask-course.ts';
-import { askInApp, courseWithFiles, quoteIsOn, shownSources, turn } from './ask-helpers.ts';
+import { askInApp, courseWithFiles, openAsk, quoteIsOn, shownSources, turn } from './ask-helpers.ts';
 import { expect, test } from './fixtures.ts';
 import { makePdf } from './pdf.ts';
 
 test('M4 done when: 20 questions show correct quotes from the right pages, 5 unanswerable ones are recognised', async ({ page }) => {
   test.setTimeout(300_000);
   const courseId = await courseWithFiles(page, 'Statistics', [{ name: ASK_FILE, buffer: makePdf(askCoursePages()) }]);
-  await page.getByRole('link', { name: 'Ask', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Answer from these files' })).toBeVisible();
-  await expect(page.getByRole('button', { name: ASK_FILE, pressed: true })).toBeVisible();
+  await openAsk(page);
+  await page.getByRole('button', { name: '1 of 1 files' }).click();
+  const files = page.getByRole('dialog', { name: 'Answer from these files' });
+  await expect(files.getByRole('button', { name: ASK_FILE, pressed: true })).toBeVisible();
+  await files.getByRole('button', { name: 'Done' }).click();
 
   const questions = [...ANSWERABLE.map((q) => ({ ...q, answerable: true })), ...UNANSWERABLE.map((question) => ({ question, pages: [], answerable: false }))];
   for (const [i, q] of questions.entries()) {
