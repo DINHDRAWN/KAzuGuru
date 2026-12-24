@@ -65,6 +65,19 @@ label:has(input:not(:disabled)):active,
   background-image: linear-gradient(var(--pressed), var(--pressed));
 }
 
+/* Icons have two tones: one detail in selected-border (DESIGN.md, Layout). On a filled button or
+   chip the whole icon has the text colour. */
+.icon-tone {
+  stroke: var(--selected-border);
+}
+
+.btn-primary .icon-tone,
+.hero .icon-tone,
+.ask-bar-send .icon-tone,
+.source-chip[aria-pressed='true'] .icon-tone {
+  stroke: currentColor;
+}
+
 :focus-visible {
   outline: 3px solid var(--primary-text);
   outline-offset: 2px;
