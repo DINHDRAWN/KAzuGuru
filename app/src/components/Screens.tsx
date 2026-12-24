@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { BackIcon, CoursesIcon, HomeIcon, SettingsIcon } from './Icons.tsx';
 
 function useTitle(title: string) {
@@ -8,11 +8,29 @@ function useTitle(title: string) {
   }, [title]);
 }
 
-/** Home, Courses and Settings: brand, large title and the bottom bar. */
+/**
+ * Home, Courses and Settings, with the floating bottom bar over them. The bar stays mounted while
+ * the page changes, so its highlight glides to the new tab; the new page fades in (DESIGN.md).
+ */
+export function TabLayout() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <div key={pathname} className="tab-page">
+        <Outlet />
+      </div>
+      {/* The page scrolls under the bar and fades into the background. */}
+      <div className="bottom-fade" aria-hidden="true" />
+      <BottomBar />
+    </>
+  );
+}
+
+/** Home, Courses and Settings: brand and large title; the bottom bar comes from TabLayout. */
 export function TabScreen(props: { title: string; tagline?: boolean; action?: ReactNode; children: ReactNode }) {
   useTitle(props.title);
   return (
-    <div className="screen">
+    <div className="screen tab-screen">
       <header className="tab-header">
         <div className="brand">
           KAzuGuru
@@ -28,25 +46,31 @@ export function TabScreen(props: { title: string; tagline?: boolean; action?: Re
         </div>
       </header>
       <main className="screen-main">{props.children}</main>
-      <BottomBar />
     </div>
   );
 }
 
+const TABS = [
+  { to: '/', label: 'Home', icon: <HomeIcon />, end: true },
+  { to: '/courses', label: 'Courses', icon: <CoursesIcon />, end: false },
+  { to: '/settings', label: 'Settings', icon: <SettingsIcon />, end: false },
+];
+
+/** The floating bar (screens 43, 44): round, with a round highlight behind the current tab. */
 function BottomBar() {
-  const tabs = [
-    { to: '/', label: 'Home', icon: <HomeIcon />, end: true },
-    { to: '/courses', label: 'Courses', icon: <CoursesIcon />, end: false },
-    { to: '/settings', label: 'Settings', icon: <SettingsIcon />, end: false },
-  ];
+  const { pathname } = useLocation();
+  const current = TABS.findIndex((tab) => (tab.end ? pathname === tab.to : pathname.startsWith(tab.to)));
   return (
     <nav aria-label="Main" className="bottom-bar">
-      {tabs.map((tab) => (
-        <NavLink key={tab.to} to={tab.to} end={tab.end} className="bottom-tab">
-          {tab.icon}
-          {tab.label}
-        </NavLink>
-      ))}
+      <div className="bottom-bar-tabs">
+        {current >= 0 && <span className="bottom-bar-highlight" aria-hidden="true" style={{ transform: `translateX(${current * 100}%)` }} />}
+        {TABS.map((tab) => (
+          <NavLink key={tab.to} to={tab.to} end={tab.end} className="bottom-tab">
+            {tab.icon}
+            {tab.label}
+          </NavLink>
+        ))}
+      </div>
     </nav>
   );
 }

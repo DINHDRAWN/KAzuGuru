@@ -110,6 +110,8 @@ test('with nothing due, Home offers the weakest topic, and practice started ther
 
 test('a tap shows at once, and a quick second tap does not zoom the page', async ({ page }) => {
   await page.goto('/courses');
+  // The page has finished fading in (milestone 10) before anything is measured.
+  await page.locator('.tab-page').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const add = page.getByRole('link', { name: 'Add' });
   const look = () => add.evaluate((el) => ({ layer: getComputedStyle(el).backgroundImage, touch: getComputedStyle(el).touchAction }));
   expect(await look()).toEqual({ layer: 'none', touch: 'manipulation' });

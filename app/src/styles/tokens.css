@@ -27,8 +27,9 @@
   /* The printed export (screen 39): secondary text and rules on the white page. */
   --page-muted: #525d76;
   --page-line: #d5dce8;
-  /* Bars that float over the page: the bottom bar and the Ask bar. */
+  /* Bars that float over the page: the bottom bar and the Ask bar, with their soft shadow. */
   --raised: #14171e;
+  --bar-shadow: 0 8px 24px rgb(0 0 0 / 0.6);
   --scrim: rgb(5 8 16 / 0.72);
   /* Laid over a button, row, chip or tab while it is pressed. */
   --pressed: rgb(255 255 255 / 0.08);

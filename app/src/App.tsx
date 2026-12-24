@@ -24,6 +24,7 @@ import { Sync } from './screens/Sync.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { useSession } from './sync/hooks.ts';
 import { PrintHost } from './components/PrintDoc.tsx';
+import { TabLayout } from './components/Screens.tsx';
 
 /** The app requires a login (SPEC, Security). Until then, and after a new password, only Log in shows. */
 function Root() {
@@ -43,8 +44,16 @@ export const router = createBrowserRouter([
   {
     element: <Root />,
     children: [
-      { path: '/', element: <Home /> },
-      { path: '/courses', element: <Courses /> },
+      // Home, Courses and Settings share the floating bottom bar. It stays mounted while the page
+      // changes, so its highlight can glide from tab to tab (DESIGN.md, Patterns).
+      {
+        element: <TabLayout />,
+        children: [
+          { path: '/', element: <Home /> },
+          { path: '/courses', element: <Courses /> },
+          { path: '/settings', element: <Settings /> },
+        ],
+      },
       { path: '/courses/new', element: <NewCourse /> },
       // A9: Ask is a panel over the course, so the course stays underneath it.
       { path: '/courses/:courseId', element: <Course />, children: [{ path: 'ask/:conversationId', element: <AskPanel /> }] },
@@ -69,7 +78,6 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/summaries/:summaryId', element: <SummaryPage /> },
       { path: '/courses/:courseId/summaries/:summaryId/sources/:number', element: <SummarySource /> },
       { path: '/sync', element: <Sync /> },
-      { path: '/settings', element: <Settings /> },
       { path: '/settings/activity', element: <Activity /> },
       { path: '/settings/ai-spending', element: <AiSpending /> },
       { path: '*', element: <Navigate to="/" replace /> },

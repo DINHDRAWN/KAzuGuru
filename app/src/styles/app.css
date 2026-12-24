@@ -216,37 +216,96 @@ label:has(input:not(:disabled)):active,
   background: var(--background);
 }
 
-/* ---------- Bottom bar ---------- */
+/* ---------- Bottom bar: it floats (DESIGN.md, Patterns; screens 43 and 44) ---------- */
+
+/*
+ * 20 px from the sides of the app and 24 px from the bottom, or 12 px above the safe area if that is
+ * more. The page ends with enough space to scroll its last row clear of the bar.
+ */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --bar-bottom: max(24px, calc(var(--safe-bottom) + 12px));
+  --app-side: max(0px, calc(50% - 240px));
+}
+
+.tab-screen .screen-main {
+  padding-bottom: calc(var(--bar-bottom) + 64px + 28px);
+}
+
+/* The new page fades in while the highlight glides (no motion with reduced motion, see above). */
+.tab-page {
+  animation: page-in 200ms ease-out;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.bottom-fade {
+  position: fixed;
+  z-index: 10;
+  left: var(--app-side);
+  right: var(--app-side);
+  bottom: 0;
+  height: calc(var(--bar-bottom) + 104px);
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--background) 78%);
+}
 
 .bottom-bar {
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  z-index: 10;
+  left: calc(var(--app-side) + 20px);
+  right: calc(var(--app-side) + 20px);
+  bottom: var(--bar-bottom);
+  min-height: 64px;
+  padding: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: var(--bar-shadow);
+}
+
+.bottom-bar-tabs {
+  position: relative;
   display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 52px;
+}
+
+/* The current tab's round highlight; it glides to a tapped tab with a slight overshoot. */
+.bottom-bar-highlight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / 3);
+  border-radius: 999px;
+  background: var(--selected);
+  transition: transform 320ms cubic-bezier(0.3, 1.25, 0.4, 1);
 }
 
 .bottom-tab {
+  position: relative;
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding-top: 10px;
-  height: 64px;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
   font-size: 13px;
   line-height: 16px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--muted);
   text-decoration: none;
-  border-top: 3px solid transparent;
+  transition: color 200ms;
 }
 
 .bottom-tab[aria-current='page'] {
-  font-weight: 700;
-  color: var(--primary-text);
-  border-top-color: var(--selected-border);
+  color: var(--selected-text);
 }
 
 /* ---------- Buttons ---------- */
