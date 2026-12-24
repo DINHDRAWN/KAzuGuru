@@ -1,11 +1,16 @@
 import {
   checkName,
+  isCourseColor,
+  isCourseIcon,
   isCourseLanguage,
   isDateOnly,
   newId,
+  nextCourseColor,
   normalizeName,
   ValidationError,
   type Course,
+  type CourseColor,
+  type CourseIcon,
   type CourseLanguage,
 } from '@kazuguru/shared';
 import { logDeviceEvent } from './activity.ts';
@@ -18,6 +23,9 @@ export interface CourseInput {
   name: string;
   exam_date: string | null;
   language: CourseLanguage;
+  /** C6. Left out, a new course gets the book and the first free colour, and an edit keeps both. */
+  icon?: CourseIcon;
+  color?: CourseColor;
 }
 
 function cleanInput(input: CourseInput): CourseInput {
@@ -26,12 +34,24 @@ function cleanInput(input: CourseInput): CourseInput {
   const examDate = input.exam_date === '' ? null : input.exam_date;
   if (examDate !== null && !isDateOnly(examDate)) throw new ValidationError('Enter a valid exam date.');
   if (!isCourseLanguage(input.language)) throw new ValidationError('Choose a language.');
-  return { name: normalizeName(input.name), exam_date: examDate, language: input.language };
+  if (input.icon !== undefined && !isCourseIcon(input.icon)) throw new ValidationError('Choose an icon.');
+  if (input.color !== undefined && !isCourseColor(input.color)) throw new ValidationError('Choose a colour.');
+  const clean: CourseInput = { name: normalizeName(input.name), exam_date: examDate, language: input.language };
+  if (input.icon !== undefined) clean.icon = input.icon;
+  if (input.color !== undefined) clean.color = input.color;
+  return clean;
 }
 
-/** C1: create a course. Returns the new course. */
+/** C6: the colour a new course starts with: the first that no other course uses. */
+export async function newCourseColor(): Promise<CourseColor> {
+  return nextCourseColor((await listCourses()).map((c) => c.color));
+}
+
+/** C1, C6: create a course. Returns the new course. */
 export async function createCourse(input: CourseInput): Promise<Course> {
   const clean = cleanInput(input);
+  const icon = clean.icon ?? 'book';
+  const color = clean.color ?? (await newCourseColor());
   const { now, stamp } = changeTime();
   const course: Course = {
     id: newId(),
@@ -42,16 +62,18 @@ export async function createCourse(input: CourseInput): Promise<Course> {
     archived: false,
     field_times: stamps(STAMPED_FIELDS.courses, stamp),
     ...clean,
+    icon,
+    color,
   };
   await db.transaction('rw', db.courses, db.outbox, async () => {
     await db.courses.add(course);
     const { name, language, exam_date, archived, created_at } = course;
-    await recordChange('courses', course.id, 'create', { created_at, name, language, exam_date, archived }, now);
+    await recordChange('courses', course.id, 'create', { created_at, name, language, exam_date, icon, color, archived }, now);
   });
   return course;
 }
 
-type CourseChanges = Partial<Pick<Course, 'name' | 'exam_date' | 'language' | 'archived' | 'deleted_at'>>;
+type CourseChanges = Partial<Pick<Course, 'name' | 'exam_date' | 'language' | 'icon' | 'color' | 'archived' | 'deleted_at'>>;
 
 /** Saves only the fields that really changed, each with the time of the change (sync rule 5). */
 async function changeCourse(id: string, changes: CourseChanges): Promise<Course | undefined> {
@@ -74,7 +96,7 @@ async function changeCourse(id: string, changes: CourseChanges): Promise<Course 
   });
 }
 
-/** C1: rename, set the exam date or language. */
+/** C1, C6: rename, set the exam date or language, choose another icon or colour. */
 export async function updateCourse(id: string, input: CourseInput): Promise<void> {
   await changeCourse(id, cleanInput(input));
 }

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { Course } from '@kazuguru/shared';
 import { ChevronIcon, PlusIcon } from '../components/Icons.tsx';
+import { CourseTile, courseLook } from '../components/CourseLook.tsx';
 import { TabScreen } from '../components/Screens.tsx';
 import { useCourses, useDue, useTopicCounts } from '../db/hooks.ts';
 import { formatDate } from '../lib/dates.ts';
@@ -77,16 +78,19 @@ function CourseList(props: { courses: Course[]; topicCounts: Map<string, number>
         return (
           <li key={course.id} className="row">
             <div className="row-main">
-              <Link to={`/courses/${course.id}`} className="row-link">
-                <span className="row-title">{course.name}</span>
-                <span className="row-detail">
-                  {topicText}
-                  {showExam && (
-                    <>
-                      <br />
-                      {examText}
-                    </>
-                  )}
+              <Link to={`/courses/${course.id}`} className="row-link row-with-tile">
+                <CourseTile look={courseLook(course)} size="list" />
+                <span className="row-text">
+                  <span className="row-title">{course.name}</span>
+                  <span className="row-detail">
+                    {topicText}
+                    {showExam && (
+                      <>
+                        <br />
+                        {examText}
+                      </>
+                    )}
+                  </span>
                 </span>
               </Link>
             </div>

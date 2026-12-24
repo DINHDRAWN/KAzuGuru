@@ -48,7 +48,7 @@ export interface PhotoRow {
  * model: field_times). Fields set only by the server get their times from the server.
  */
 export const STAMPED_FIELDS = {
-  courses: ['created_at', 'name', 'language', 'exam_date', 'archived', 'deleted_at'],
+  courses: ['created_at', 'name', 'language', 'exam_date', 'icon', 'color', 'archived', 'deleted_at'],
   topics: ['created_at', 'course_id', 'name', 'position', 'deleted_at'],
   activity: ['created_at', 'event', 'is_problem', 'detail', 'happened_at'],
   materials: ['created_at', 'course_id', 'name', 'kind', 'topic_ids', 'size', 'mime', 'deleted_at'],

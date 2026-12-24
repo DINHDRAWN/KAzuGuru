@@ -6,6 +6,7 @@ import { AskNew, AskPanel } from './screens/Ask.tsx';
 import { AskSource } from './screens/AskSource.tsx';
 import { Course } from './screens/Course.tsx';
 import { Courses } from './screens/Courses.tsx';
+import { CourseLookPicker } from './screens/CourseLookPicker.tsx';
 import { EditCourse } from './screens/EditCourse.tsx';
 import { Home } from './screens/Home.tsx';
 import { Login } from './screens/Login.tsx';
@@ -54,10 +55,11 @@ export const router = createBrowserRouter([
           { path: '/settings', element: <Settings /> },
         ],
       },
-      { path: '/courses/new', element: <NewCourse /> },
+      // C6: the icon and colour picker is part of the form it was opened from, which stays open.
+      { path: '/courses/new', element: <NewCourse />, children: [{ path: 'look', element: <CourseLookPicker /> }] },
       // A9: Ask is a panel over the course, so the course stays underneath it.
       { path: '/courses/:courseId', element: <Course />, children: [{ path: 'ask/:conversationId', element: <AskPanel /> }] },
-      { path: '/courses/:courseId/edit', element: <EditCourse /> },
+      { path: '/courses/:courseId/edit', element: <EditCourse />, children: [{ path: 'look', element: <CourseLookPicker /> }] },
       { path: '/courses/:courseId/topics', element: <Topics /> },
       { path: '/courses/:courseId/material/new', element: <AddMaterial /> },
       { path: '/courses/:courseId/materials/:materialId/pages/:pageNumber', element: <SourcePage /> },

@@ -30,7 +30,7 @@ function clampTime(changedAt: string, now: number): string {
 }
 
 const COLUMNS: Record<SyncedTable, string[]> = {
-  courses: ['id', 'user_id', 'name', 'language', 'exam_date', 'archived', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq'],
+  courses: ['id', 'user_id', 'name', 'language', 'exam_date', 'icon', 'color', 'archived', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq'],
   topics: ['id', 'user_id', 'course_id', 'name', 'position', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq'],
   activity: [
     'id', 'user_id', 'event', 'is_problem', 'device_id', 'device_name', 'detail', 'happened_at',

@@ -1,6 +1,8 @@
 /** Milestone 10: look and customisation (SPEC C6, V1–V3; DESIGN.md). Test data lives only here. */
-import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { devices, type Browser, type Page } from '@playwright/test';
+import { createTestAccount, expect, logIn, query, test } from './fixtures.ts';
 
 /** A colour token as the browser computes it, such as "rgb(26, 35, 64)". */
 async function colour(page: Page, value: string): Promise<string> {
@@ -126,4 +128,100 @@ test('the Ask bar is round on raised, on the course screen and inside the Ask pa
   await expect(field).toHaveCSS('border-radius', '999px');
   await expect(field).toHaveCSS('background-color', raised);
   await expect(field.getByRole('button', { name: 'Send question' })).toHaveCSS('border-radius', '999px');
+});
+
+/** A phone and a laptop: two browsers with their own storage, as in the milestone 2 check. */
+async function device(browser: Browser, kind: 'phone' | 'laptop') {
+  const options = kind === 'phone' ? devices['Pixel 7'] : { viewport: { width: 1280, height: 800 } };
+  const { defaultBrowserType: _ignored, ...rest } = options as typeof options & { defaultBrowserType?: string };
+  const context = await browser.newContext({ ...rest, baseURL: 'http://localhost:3100' });
+  return { context, page: await context.newPage() };
+}
+
+/** The tile of a course row on Courses: its colour as computed, and its icon as drawn. */
+async function tileOf(page: Page, course: string) {
+  const tile = page.getByRole('link', { name: new RegExp(course) }).locator('.course-tile');
+  return {
+    background: await tile.evaluate((el) => getComputedStyle(el).backgroundColor),
+    drawing: await tile.locator('svg').innerHTML(),
+  };
+}
+
+test('M10 done when: a course icon and colour chosen on the phone appear on the laptop', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const account = await createTestAccount();
+  const phone = await device(browser, 'phone');
+  const laptop = await device(browser, 'laptop');
+  await logIn(phone.page, account);
+  await logIn(laptop.page, account);
+  await laptop.page.goto('/courses');
+  await expect(laptop.page.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
+
+  // On the phone: Add course, then the icon and colour picker; the form keeps the name meanwhile.
+  await phone.page.goto('/courses/new');
+  await phone.page.getByLabel('Name').fill('Distributed Systems');
+  await expect(phone.page.getByRole('link', { name: 'Icon and colour Book, blue' })).toBeVisible();
+  await phone.page.getByRole('link', { name: /Icon and colour/ }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Icon and colour', level: 1 })).toBeVisible();
+  await expect(phone.page.getByText('Distributed Systems')).toBeVisible();
+  await phone.page.getByRole('radio', { name: 'Network' }).check();
+  await phone.page.getByRole('radio', { name: 'Teal' }).check();
+  await phone.page.getByRole('button', { name: 'Save' }).click();
+  await expect(phone.page.getByLabel('Name')).toHaveValue('Distributed Systems');
+  await expect(phone.page.getByRole('link', { name: 'Icon and colour Network, teal' })).toBeVisible();
+  await phone.page.getByRole('button', { name: 'Add course' }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Distributed Systems', level: 1 })).toBeVisible();
+
+  // On the laptop, nothing is pressed: the course arrives with the same icon and colour.
+  const teal = await colour(laptop.page, 'var(--course-teal-tile)');
+  await expect(laptop.page.getByRole('link', { name: /Distributed Systems/ })).toBeVisible({ timeout: 30_000 });
+  const onPhone = await (async () => {
+    await phone.page.goto('/courses');
+    return tileOf(phone.page, 'Distributed Systems');
+  })();
+  expect(await tileOf(laptop.page, 'Distributed Systems')).toEqual({ background: teal, drawing: onPhone.drawing });
+
+  // A later change on the phone reaches the laptop too, like a new name.
+  await phone.page.goto('/courses');
+  await phone.page.getByRole('link', { name: /Distributed Systems/ }).click();
+  await phone.page.getByRole('link', { name: 'Edit Distributed Systems' }).click();
+  await phone.page.getByRole('link', { name: /Icon and colour/ }).click();
+  await phone.page.getByRole('radio', { name: 'Chip' }).check();
+  await phone.page.getByRole('radio', { name: 'Pink' }).check();
+  await phone.page.getByRole('button', { name: 'Save' }).click();
+  await phone.page.getByRole('button', { name: 'Save' }).click();
+  await expect(phone.page.getByRole('heading', { name: 'Distributed Systems', level: 1 })).toBeVisible();
+  await laptop.page.goto('/courses/');
+  await laptop.page.getByRole('link', { name: /Distributed Systems/ }).click();
+  await laptop.page.getByRole('link', { name: 'Edit Distributed Systems' }).click();
+  await expect(laptop.page.getByRole('link', { name: 'Icon and colour Chip, pink' })).toBeVisible({ timeout: 30_000 });
+
+  await phone.context.close();
+  await laptop.context.close();
+});
+
+test('M10 done when: courses from before the update get an icon and different colours', async ({ page, account }) => {
+  // Written as the server stored courses before milestone 10: without an icon and colour.
+  for (const [i, name] of ['Ethics', 'Statistics', 'Networks'].entries()) {
+    const created = `2026-12-0${i + 1}T10:00:00.000Z`;
+    await query(
+      `insert into courses (id, user_id, name, language, exam_date, archived, created_at, updated_at, deleted_at, field_times, seq)
+       values ($1, $2, $3, 'material', null, false, $4, $4, null, $5, nextval('change_seq'))`,
+      [randomUUID(), account.id, name, created, { name: `${created}#${randomUUID()}` }],
+    );
+  }
+  // The update: migration 008 gives them their looks, once, on the server.
+  await query(readFileSync('server/src/db/migrations/008_course_look.sql', 'utf8'));
+
+  await page.goto('/courses');
+  await expect(page.getByRole('link', { name: /Networks/ })).toBeVisible({ timeout: 30_000 });
+  const book = (await tileOf(page, 'Ethics')).drawing;
+  expect(book).toContain('M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z');
+  const expected = { Ethics: 'blue', Statistics: 'teal', Networks: 'green' };
+  for (const [name, colourName] of Object.entries(expected)) {
+    expect(await tileOf(page, name), name).toEqual({ background: await colour(page, `var(--course-${colourName}-tile)`), drawing: book });
+  }
+  await page.getByRole('link', { name: /Statistics/ }).click();
+  await page.getByRole('link', { name: 'Edit Statistics' }).click();
+  await expect(page.getByRole('link', { name: 'Icon and colour Book, teal' })).toBeVisible();
 });

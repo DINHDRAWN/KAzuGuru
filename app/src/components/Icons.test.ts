@@ -1,6 +1,7 @@
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { COURSE_ICONS } from '@kazuguru/shared';
 import * as Icons from './Icons.tsx';
 
 /** DESIGN.md, Layout: arrows, plus, close and tick have one tone; so do the alert sign and the hash. */
@@ -56,7 +57,8 @@ const SIZES: Record<string, number> = {
   CopyIcon: 24,
 };
 
-const icons = Object.entries(Icons) as [string, FunctionComponent<{ size?: number }>][];
+// The interface icons; a course's own icon (CourseGlyph) takes the course colour and has one tone.
+const icons = Object.entries(Icons).filter(([name]) => name.endsWith('Icon')) as [string, FunctionComponent<{ size?: number }>][];
 const draw = (icon: FunctionComponent<{ size?: number }>) => renderToStaticMarkup(createElement(icon));
 
 describe('icons in two tones (DESIGN.md, Layout)', () => {
@@ -71,7 +73,17 @@ describe('icons in two tones (DESIGN.md, Layout)', () => {
     const names = icons.map(([name]) => name);
     for (const [name, size] of Object.entries(SIZES)) {
       expect(names, name).toContain(name);
-      expect(draw(Icons[name as keyof typeof Icons]), name).toContain(`width="${size}"`);
+      expect(draw(Icons[name as keyof typeof Icons] as FunctionComponent<{ size?: number }>), name).toContain(`width="${size}"`);
+    }
+  });
+});
+
+describe('course icons (C6)', () => {
+  it('draws each of the 10 course icons in one tone', () => {
+    for (const icon of COURSE_ICONS) {
+      const svg = renderToStaticMarkup(createElement(Icons.CourseGlyph, { icon }));
+      expect(svg, icon).toContain('<path');
+      expect(svg, icon).not.toContain('icon-tone');
     }
   });
 });

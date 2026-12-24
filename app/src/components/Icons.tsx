@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { CourseIcon } from '@kazuguru/shared';
 
 /**
  * 2 px line icons in two tones, as in design/source (DESIGN.md, Layout): the main shape in the text
@@ -283,3 +284,43 @@ export const LockIcon = (p: P) => (
     </Tone>
   </Icon>
 );
+
+/* C6: the icons a course can have (screen 46). One tone: they take the colour of the course. */
+const COURSE_GLYPHS: Record<CourseIcon, ReactNode> = {
+  book: (
+    <>
+      <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+      <path d="M5 17a3 3 0 0 1 3-3h11" />
+    </>
+  ),
+  code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14" />,
+  network: (
+    <>
+      <circle cx="12" cy="5" r="2.5" />
+      <circle cx="5" cy="18" r="2.5" />
+      <circle cx="19" cy="18" r="2.5" />
+      <path d="M10.8 7.2L6.3 15.8M13.2 7.2l4.5 8.6M7.5 18h9" />
+    </>
+  ),
+  scales: <path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z" />,
+  maths: <path d="M17 7V5H6l6 7-6 7h11v-2" />,
+  flask: <path d="M9 3h6M10 3v6l-5 9.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9" />,
+  chart: <path d="M4 4v16h16M8 16v-4M12.5 16V8M17 16v-6" />,
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17" />
+    </>
+  ),
+  speech: <path d="M4 5h16v11H11l-4 4v-4H4z" />,
+  chip: (
+    <>
+      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+      <path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" />
+    </>
+  ),
+};
+
+export function CourseGlyph({ icon, size = 24 }: { icon: CourseIcon; size?: number }) {
+  return <Icon size={size}>{COURSE_GLYPHS[icon]}</Icon>;
+}

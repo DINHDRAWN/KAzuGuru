@@ -14,6 +14,7 @@ import { DownloadRow } from './Download.tsx';
 import { endSession, unfinishedSession } from '../lib/practiceSession.ts';
 import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
 import { formatDate, formatWhen } from '../lib/dates.ts';
+import { CourseTile, courseLook } from '../components/CourseLook.tsx';
 import { statusLine } from '../lib/materialStatus.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -39,12 +40,15 @@ export function Course() {
       }
       footer={materials.length > 0 ? <AskBar courseId={course.id} /> : undefined}
     >
-      <div>
-        <h1 className="subpage-title">{course.name}</h1>
-        <p className="subtitle">
-          {course.exam_date ? `Exam on ${formatDate(course.exam_date)}` : 'Exam date not set'}
-          {course.archived && ' · Archived'}
-        </p>
+      <div className="course-title">
+        <CourseTile look={courseLook(course)} size="title" />
+        <div className="course-title-text">
+          <h1 className="subpage-title">{course.name}</h1>
+          <p className="subtitle">
+            {course.exam_date ? `Exam on ${formatDate(course.exam_date)}` : 'Exam date not set'}
+            {course.archived && ' · Archived'}
+          </p>
+        </div>
       </div>
       {materials.length === 0 ? (
         <FirstSteps course={course} topics={topics} />

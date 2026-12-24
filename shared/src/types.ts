@@ -26,10 +26,21 @@ export interface SyncedRecord extends BaseRecord {
 export const COURSE_LANGUAGES = ['material', 'de', 'en'] as const;
 export type CourseLanguage = (typeof COURSE_LANGUAGES)[number];
 
+/** C6: the icons a course can have; a new course starts with the book. */
+export const COURSE_ICONS = ['book', 'code', 'network', 'scales', 'maths', 'flask', 'chart', 'globe', 'speech', 'chip'] as const;
+export type CourseIcon = (typeof COURSE_ICONS)[number];
+
+/** C6: the colours a course can have, in the order new courses take them. Red is never one (V3). */
+export const COURSE_COLORS = ['blue', 'teal', 'green', 'yellow', 'violet', 'pink', 'grey'] as const;
+export type CourseColor = (typeof COURSE_COLORS)[number];
+
 export interface Course extends SyncedRecord {
   name: string;
   language: CourseLanguage;
   exam_date: string | null;
+  /** C6. A course made by an app from before milestone 10 gets both from the server. */
+  icon?: CourseIcon | null;
+  color?: CourseColor | null;
   archived: boolean;
 }
 

@@ -31,6 +31,26 @@ describe('C1 courses', () => {
     expect(await listCourses()).toEqual([course]);
   });
 
+  it('C6: gives a new course the book and the first colour that no other course uses, and sends both', async () => {
+    const first = await createCourse(ethics);
+    expect([first.icon, first.color]).toEqual(['book', 'blue']);
+    const second = await createCourse({ ...ethics, name: 'Statistics' });
+    expect(second.color).toBe('teal');
+    await updateCourse(first.id, { ...ethics, icon: 'scales', color: 'green' });
+    expect((await createCourse({ ...ethics, name: 'Networks' })).color).toBe('blue');
+    const chosen = await createCourse({ ...ethics, name: 'LLMs', icon: 'chip', color: 'violet' });
+    expect([chosen.icon, chosen.color]).toEqual(['chip', 'violet']);
+    const sent = await db.outbox.where('record_id').equals(chosen.id).toArray();
+    expect(sent[0]!.fields).toMatchObject({ icon: 'chip', color: 'violet' });
+  });
+
+  it('C6: an edit without icon and colour keeps them, and a wrong one is refused', async () => {
+    const course = await createCourse({ ...ethics, icon: 'code', color: 'pink' });
+    await updateCourse(course.id, { ...ethics, name: 'Ethics' });
+    expect((await getCourse(course.id))).toMatchObject({ icon: 'code', color: 'pink' });
+    await expect(updateCourse(course.id, { ...ethics, color: 'red' as never })).rejects.toThrow(ValidationError);
+  });
+
   it('creates a course with an exam date and language', async () => {
     const course = await createCourse({ name: 'Introduction to LLMs', exam_date: '2027-02-02', language: 'en' });
     expect((await getCourse(course.id))?.exam_date).toBe('2027-02-02');
@@ -128,7 +148,7 @@ describe('outbox (sync rule 2)', () => {
 
   it('keeps a change time for every field it changes (sync rule 5)', async () => {
     const course = await createCourse(ethics);
-    expect(Object.keys(course.field_times).sort()).toEqual(['archived', 'created_at', 'deleted_at', 'exam_date', 'language', 'name']);
+    expect(Object.keys(course.field_times).sort()).toEqual(['archived', 'color', 'created_at', 'deleted_at', 'exam_date', 'icon', 'language', 'name']);
     const created = course.field_times.name!;
     await updateCourse(course.id, { ...ethics, name: 'Ethics' });
     const saved = (await getCourse(course.id))!;

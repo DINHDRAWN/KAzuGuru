@@ -1,4 +1,4 @@
-import { COURSE_LANGUAGES, type CourseLanguage } from './types.ts';
+import { COURSE_COLORS, COURSE_ICONS, COURSE_LANGUAGES, type CourseColor, type CourseIcon, type CourseLanguage } from './types.ts';
 
 export const NAME_MAX_LENGTH = 120;
 
@@ -29,6 +29,23 @@ export function isDateOnly(value: string): boolean {
 
 export function isCourseLanguage(value: string): value is CourseLanguage {
   return (COURSE_LANGUAGES as readonly string[]).includes(value);
+}
+
+export function isCourseIcon(value: unknown): value is CourseIcon {
+  return (COURSE_ICONS as readonly unknown[]).includes(value);
+}
+
+export function isCourseColor(value: unknown): value is CourseColor {
+  return (COURSE_COLORS as readonly unknown[]).includes(value);
+}
+
+/**
+ * C6: the colour of a new course: the first that no other course uses. When all are taken, the
+ * first of those used least, so neighbouring courses still differ.
+ */
+export function nextCourseColor(used: readonly (string | null | undefined)[]): CourseColor {
+  const count = (color: CourseColor) => used.filter((u) => u === color).length;
+  return COURSE_COLORS.reduce((best, color) => (count(color) < count(best) ? color : best));
 }
 
 export class ValidationError extends Error {

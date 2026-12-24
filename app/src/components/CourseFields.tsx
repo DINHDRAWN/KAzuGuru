@@ -1,5 +1,7 @@
+import { Link } from 'react-router';
 import type { CourseLanguage } from '@kazuguru/shared';
 import { formatDateLong } from '../lib/dates.ts';
+import { CourseTile, lookText, type Look } from './CourseLook.tsx';
 import { openPicker } from '../lib/device.ts';
 import { FieldError, FieldRow, FieldSheet } from './Field.tsx';
 import { CalendarIcon, ChevronDownIcon, PencilIcon } from './Icons.tsx';
@@ -8,6 +10,7 @@ export interface CourseFieldValues {
   name: string;
   exam_date: string;
   language: CourseLanguage;
+  look: Look;
 }
 
 const LANGUAGES: Record<CourseLanguage, string> = {
@@ -16,7 +19,10 @@ const LANGUAGES: Record<CourseLanguage, string> = {
   en: 'English',
 };
 
-/** Name, exam date and language as rows on one sheet (screen 45), shared by "Add course" and "Edit course". */
+/**
+ * Name, exam date, language, and icon and colour as rows on one sheet (screen 45), shared by
+ * "Add course" and "Edit course". The last row opens the picker (C6), a child route of the form.
+ */
 export function CourseFields(props: {
   values: CourseFieldValues;
   error: string | null;
@@ -81,6 +87,15 @@ export function CourseFields(props: {
           ))}
         </select>
       </FieldRow>
+      <Link to="look" state={{ fromForm: true }} className="field-row field-row-link">
+        <span className="field-row-main">
+          <span className="field-row-label">Icon and colour</span>
+          <span className="field-row-value">{lookText(values.look)}</span>
+        </span>
+        <span className="field-row-mark">
+          <CourseTile look={values.look} size="row" />
+        </span>
+      </Link>
     </FieldSheet>
   );
 }

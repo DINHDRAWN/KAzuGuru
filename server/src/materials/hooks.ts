@@ -8,6 +8,7 @@ import { finishExam } from '../exercises/create.ts';
 import { nextSetTitle, removeSet } from '../exercises/remove.ts';
 import { removeMaterialFiles } from './storage.ts';
 import { summaryChanged } from '../summaries/write.ts';
+import { giveCourseLook } from '../courses/look.ts';
 
 interface HookContext {
   config: Config;
@@ -23,6 +24,10 @@ interface HookContext {
 export async function afterPush(ctx: HookContext, session: Session, applied: AppliedChange[]): Promise<void> {
   let work = false;
   for (const change of applied) {
+    // C6: a course from an app made before icons and colours gets them from the server.
+    if (change.table === 'courses' && change.op === 'create' && (!change.values.icon || !change.values.color)) {
+      await giveCourseLook(ctx.db, session.userId, change.id, change.values);
+    }
     if (change.table === 'materials' && change.op === 'update') work = (await materialChanged(ctx, session, change)) || work;
     if (change.table === 'topics' && change.op === 'create') work = (await topicAdded(ctx, session, change)) || work;
     if (change.table === 'messages' && change.op === 'create' && change.values.role === 'user') {

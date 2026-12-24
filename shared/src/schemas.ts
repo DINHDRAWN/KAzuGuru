@@ -5,6 +5,8 @@
 import { z } from 'zod';
 import { ANSWER_MAX_LENGTH, DEVICE_EVENTS, EXAM_MINUTES, EXAM_POINTS, MAX_SET_SIZE, MAX_UPLOAD_BYTES, PUSH_LIMIT, UPLOAD_TYPES, type DeviceEvent } from './sync.ts';
 import {
+  COURSE_COLORS,
+  COURSE_ICONS,
   COURSE_LANGUAGES,
   DEVICE_KINDS,
   DIFFICULTIES,
@@ -38,6 +40,9 @@ export const WRITABLE_FIELDS = {
       name,
       language: z.enum(COURSE_LANGUAGES),
       exam_date: dateOnly.nullable(),
+      // C6. Not needed when a course is made, so an app from before milestone 10 can still sync.
+      icon: z.enum(COURSE_ICONS),
+      color: z.enum(COURSE_COLORS),
       archived: z.boolean(),
       deleted_at: iso.nullable(),
     })

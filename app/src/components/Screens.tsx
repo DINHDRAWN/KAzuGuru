@@ -79,6 +79,8 @@ function BottomBar() {
 export function SubScreen(props: {
   title: string;
   back: { to: string; label: string };
+  /** Instead of following the back link, such as going back in the history to a form that is still open. */
+  onBack?: () => void;
   action?: ReactNode;
   /** At the right end of the header, after the title, such as Export. */
   after?: ReactNode;
@@ -86,10 +88,23 @@ export function SubScreen(props: {
   children: ReactNode;
 }) {
   useTitle(props.title);
+  const { onBack } = props;
   return (
     <div className="screen">
       <header className="sub-header">
-        <Link to={props.back.to} aria-label={props.back.label} className="icon-link">
+        <Link
+          to={props.back.to}
+          aria-label={props.back.label}
+          className="icon-link"
+          onClick={
+            onBack
+              ? (event) => {
+                  event.preventDefault();
+                  onBack();
+                }
+              : undefined
+          }
+        >
           <BackIcon />
         </Link>
         {props.action}

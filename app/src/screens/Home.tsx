@@ -6,6 +6,7 @@ import type { DueExercise, TopicStats } from '../db/repetition.ts';
 import type { Course } from '@kazuguru/shared';
 import { useServerState, useWaiting } from '../sync/hooks.ts';
 import { examsForHome, formatDateWithWeekday, todayLocal } from '../lib/dates.ts';
+import { CourseTile, courseLook } from '../components/CourseLook.tsx';
 
 export function Home() {
   const courses = useCourses();
@@ -80,9 +81,12 @@ export function Home() {
             {exams.map((exam) =>
               exam.daysLeft !== null ? (
                 <li key={exam.course.id} className="row">
-                  <Link to={`/courses/${exam.course.id}`} className="row-main exam-row row-link">
-                    <span className="row-title-small">{exam.course.name}</span>
-                    <span className="row-detail">{formatDateWithWeekday(exam.course.exam_date!)}</span>
+                  <Link to={`/courses/${exam.course.id}`} className="row-main exam-row row-link row-with-tile">
+                    <CourseTile look={courseLook(exam.course)} size="row" />
+                    <span className="row-text">
+                      <span className="row-title-small">{exam.course.name}</span>
+                      <span className="row-detail">{formatDateWithWeekday(exam.course.exam_date!)}</span>
+                    </span>
                   </Link>
                   <span className="row-margin">
                     {exam.daysLeft}
@@ -91,9 +95,12 @@ export function Home() {
                 </li>
               ) : (
                 <li key={exam.course.id} className="row row-action">
-                  <Link to={`/courses/${exam.course.id}`} className="row-link">
-                    <span className="row-title-small">{exam.course.name}</span>
-                    <span className="row-detail">No exam date yet</span>
+                  <Link to={`/courses/${exam.course.id}`} className="row-link row-with-tile">
+                    <CourseTile look={courseLook(exam.course)} size="row" />
+                    <span className="row-text">
+                      <span className="row-title-small">{exam.course.name}</span>
+                      <span className="row-detail">No exam date yet</span>
+                    </span>
                   </Link>
                   <Link
                     to={`/courses/${exam.course.id}/edit`}

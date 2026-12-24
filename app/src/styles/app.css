@@ -875,6 +875,215 @@ label:has(input:not(:disabled)):active,
   color: var(--muted);
 }
 
+/* ---------- Course icon and colour (C6; screens 44 to 47) ---------- */
+
+/* Each course colour has a light tone for the icon and a dark tone for its tile (DESIGN.md). */
+.course-color-blue {
+  --course: var(--course-blue);
+  --course-tile: var(--course-blue-tile);
+}
+
+.course-color-teal {
+  --course: var(--course-teal);
+  --course-tile: var(--course-teal-tile);
+}
+
+.course-color-green {
+  --course: var(--course-green);
+  --course-tile: var(--course-green-tile);
+}
+
+.course-color-yellow {
+  --course: var(--course-yellow);
+  --course-tile: var(--course-yellow-tile);
+}
+
+.course-color-violet {
+  --course: var(--course-violet);
+  --course-tile: var(--course-violet-tile);
+}
+
+.course-color-pink {
+  --course: var(--course-pink);
+  --course-tile: var(--course-pink-tile);
+}
+
+.course-color-grey {
+  --course: var(--course-grey);
+  --course-tile: var(--course-grey-tile);
+}
+
+.course-tile {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: var(--course-tile);
+  color: var(--course);
+}
+
+.course-tile-row {
+  width: 40px;
+  height: 40px;
+}
+
+.course-tile-list {
+  width: 48px;
+  height: 48px;
+}
+
+.course-tile-title {
+  width: 56px;
+  height: 56px;
+}
+
+.course-tile-preview {
+  width: 64px;
+  height: 64px;
+}
+
+/* A row whose title is a course name, with the course's tile before it. */
+.row-with-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.row-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The course screen's title, with the course's tile before it (screen 47). */
+.course-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.course-title-text {
+  min-width: 0;
+}
+
+/* The row of Add course and Edit course that opens the picker. */
+.field-row-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.field-row-link:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The picker (screen 46). */
+.look-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.look-preview-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.look-preview-name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.look-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.look-legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.look-icons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.look-icon {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.look-icon:has(:checked) {
+  border-color: var(--course);
+  background-color: var(--course-tile);
+  color: var(--course);
+}
+
+.look-colors {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.look-color {
+  position: relative;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.look-swatch {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--background);
+  border-radius: 50%;
+  background: var(--course);
+  color: var(--background);
+  box-shadow: 0 0 0 2px transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.look-color:has(:checked) .look-swatch {
+  box-shadow: 0 0 0 2px var(--course);
+}
+
+/* The radio button lies over the whole choice, so a tap anywhere on it chooses it. */
+.look-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.look-icon:has(:focus-visible),
+.look-color:has(:focus-visible) {
+  outline: 3px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
 /* ---------- Topics ---------- */
 
 .topic-list {
