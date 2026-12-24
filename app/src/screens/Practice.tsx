@@ -19,7 +19,7 @@ import type { RoundRow } from '../db/exercises.ts';
 import { comesBackText, roundTotals } from '../lib/practiceRound.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
-import { CameraIcon, CodeEditor, PhotoPreview } from '../components/AnswerEditor.tsx';
+import { CameraIcon, CodeEditor, LongAnswer, PhotoPreview, ResultField } from '../components/AnswerEditor.tsx';
 import { Flashcard } from '../components/Flashcard.tsx';
 import { endSession, loadSession, saveSession, sessionKey, type PracticeSession as Session } from '../lib/practiceSession.ts';
 
@@ -237,26 +237,12 @@ function Question({ exercise, onAnswered, showCourse }: { exercise: Exercise; on
 
         {exercise.type === 'numeric' && (
           <>
-            <label className="field">
-              <span className="field-label">Result</span>
-              <span className="result-row">
-                <input className="input result-input" inputMode="decimal" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
-                {unit && <span className="result-unit">{unit}</span>}
-              </span>
-            </label>
-            <label className="field">
-              <span className="field-label">Working, not graded</span>
-              <textarea className="paper-input mono-input" rows={6} value={working} onChange={(e) => setWorking(e.target.value)} />
-            </label>
+            <ResultField value={value} unit={unit} onChange={setValue} />
+            <LongAnswer label="Working, not graded" mono value={working} onChange={setWorking} />
           </>
         )}
 
-        {exercise.type === 'open_text' && (
-          <label className="field field-grow">
-            <span className="field-label">Your answer</span>
-            <textarea className="paper-input" rows={10} value={text} onChange={(e) => setText(e.target.value)} />
-          </label>
-        )}
+        {exercise.type === 'open_text' && <LongAnswer label="Your answer" points={exercise.points} value={text} onChange={setText} />}
 
         {exercise.type === 'code' && <CodeEditor value={text} onChange={setText} label={language ? `Your code (${language})` : 'Your code'} />}
 

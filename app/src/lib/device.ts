@@ -11,6 +11,18 @@ export function deviceKind(userAgent = navigator.userAgent, touchPoints = naviga
   return 'device';
 }
 
+/**
+ * Opens the date picker of a field that lies over its row: a computer's browser opens it only from
+ * its own small button otherwise. Phones open it on a tap anyway; a second request is ignored.
+ */
+export function openPicker(input: HTMLInputElement): void {
+  try {
+    input.showPicker?.();
+  } catch {
+    // Not allowed here (or already open): the field still takes typed dates.
+  }
+}
+
 /** Bytes this app stores on the device, or null if the browser does not say. */
 export async function storageUsed(): Promise<number | null> {
   if (!navigator.storage?.estimate) return null;

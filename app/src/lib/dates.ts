@@ -27,6 +27,14 @@ export function formatDate(dateOnly: string): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "2 February 2027", as a date field shows it (screen 45). */
+export function formatDateLong(dateOnly: string): string {
+  const date = toUtc(dateOnly);
+  return `${date.getUTCDate()} ${LONG_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
 /** "Tue, 2 Feb 2027" */
 export function formatDateWithWeekday(dateOnly: string): string {
   return `${WEEKDAYS[toUtc(dateOnly).getUTCDay()]}, ${formatDate(dateOnly)}`;

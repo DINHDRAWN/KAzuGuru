@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AI_WARNING_SHARE } from '@kazuguru/shared';
-import { ChevronIcon } from '../components/Icons.tsx';
+import { FieldError, FieldRow, FieldSheet } from '../components/Field.tsx';
+import { ChevronIcon, PersonIcon } from '../components/Icons.tsx';
 import { TabScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
 import { deviceKind, formatMegabytes, storageUsed } from '../lib/device.ts';
@@ -161,26 +162,33 @@ function DeleteAccountSheet(props: { open: boolean; login: string; onClose: () =
         props.onClose();
       }}
     >
-      <div className="field">
-        <label htmlFor="confirm-login" className="field-label">
-          Type your login name to confirm
-        </label>
-        <input
+      <FieldSheet>
+        <FieldRow
           id="confirm-login"
-          className="input"
-          type="text"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-      </div>
+          label="Type your login name to confirm"
+          mark={<PersonIcon />}
+          invalid={!!error}
+          below={
+            error ? (
+              <FieldError id="confirm-login-error" alert>
+                {error}
+              </FieldError>
+            ) : undefined
+          }
+        >
+          <input
+            id="confirm-login"
+            className="field-row-input"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={typed}
+            aria-describedby={error ? 'confirm-login-error' : undefined}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </FieldRow>
+      </FieldSheet>
       <button type="button" className="btn btn-primary" onClick={props.onClose}>
         Keep my account
       </button>

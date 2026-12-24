@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AI_WARNING_SHARE, type AiPurpose } from '@kazuguru/shared';
+import { FieldRow, FieldSheet, FieldUnit } from '../components/Field.tsx';
 import { AlertIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { db } from '../db/db.ts';
@@ -111,32 +112,40 @@ export function AiSpending() {
             </ul>
           </section>
 
-          <form className="field" onSubmit={save} noValidate>
-            <label htmlFor="limit" className="field-label">
-              Monthly limit in euros
-            </label>
-            <div className="input-row">
-              <input
+          <form className="sheet-form" onSubmit={save} noValidate>
+            <FieldSheet>
+              <FieldRow
                 id="limit"
-                className="input"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                value={limit}
-                aria-invalid={message?.problem ? true : undefined}
-                aria-describedby="limit-message"
-                onChange={(e) => {
-                  setLimit(e.target.value);
-                  setMessage(null);
-                }}
-              />
-              <button type="submit" className="btn btn-secondary">
-                Save
-              </button>
-            </div>
-            <p id="limit-message" className={message?.problem ? 'error' : 'hint'} role="status">
-              {message?.text ?? ''}
-            </p>
+                label="Monthly limit in euros"
+                mark={<FieldUnit>€</FieldUnit>}
+                invalid={!!message?.problem}
+                below={
+                  // Always there, so that screen readers hear each new message.
+                  <p id="limit-message" className={message?.problem ? 'field-row-error' : 'field-row-hint'} role="status">
+                    {message?.problem && <AlertIcon size={18} />}
+                    {message?.text ?? ''}
+                  </p>
+                }
+              >
+                <input
+                  id="limit"
+                  className="field-row-input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={limit}
+                  aria-invalid={message?.problem ? true : undefined}
+                  aria-describedby="limit-message"
+                  onChange={(e) => {
+                    setLimit(e.target.value);
+                    setMessage(null);
+                  }}
+                />
+              </FieldRow>
+            </FieldSheet>
+            <button type="submit" className="btn btn-secondary">
+              Save
+            </button>
           </form>
         </>
       )}

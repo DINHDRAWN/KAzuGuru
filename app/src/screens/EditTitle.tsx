@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ValidationError } from '@kazuguru/shared';
-import { AlertIcon } from '../components/Icons.tsx';
+import { FieldError, FieldRow, FieldSheet } from '../components/Field.tsx';
+import { PencilIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
 import { deleteExam, renameExam } from '../db/exams.ts';
@@ -111,30 +112,29 @@ function EditTitle(props: {
     >
       <h1 className="subpage-title">{props.heading}</h1>
       <form id="edit-title" className="form" onSubmit={save} noValidate>
-        <div className="field">
-          <label htmlFor="title" className="field-label">
-            Title
-          </label>
-          <input
+        <FieldSheet>
+          <FieldRow
             id="title"
-            className="input"
-            type="text"
-            autoComplete="off"
-            value={title}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? 'title-error' : undefined}
-            onChange={(e) => {
-              setTitleText(e.target.value);
-              if (error) setError(null);
-            }}
-          />
-          {error && (
-            <div id="title-error" className="error">
-              <AlertIcon />
-              {error}
-            </div>
-          )}
-        </div>
+            label="Title"
+            mark={<PencilIcon />}
+            invalid={!!error}
+            below={error ? <FieldError id="title-error">{error}</FieldError> : undefined}
+          >
+            <input
+              id="title"
+              className="field-row-input"
+              type="text"
+              autoComplete="off"
+              value={title}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'title-error' : undefined}
+              onChange={(e) => {
+                setTitleText(e.target.value);
+                if (error) setError(null);
+              }}
+            />
+          </FieldRow>
+        </FieldSheet>
       </form>
 
       <section className="danger-zone" aria-label="Delete">

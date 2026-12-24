@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MIN_PASSWORD_LENGTH } from '@kazuguru/shared';
-import { AlertIcon, EyeIcon, EyeOffIcon } from '../components/Icons.tsx';
+import { FieldError, FieldHint, FieldRow, FieldSheet } from '../components/Field.tsx';
+import { EyeIcon, EyeOffIcon, PersonIcon, ServerIcon } from '../components/Icons.tsx';
 import { AccountExistsError, api, ServerAwayError, WrongLoginError } from '../sync/api.ts';
 import { sync, type SessionState } from '../sync/engine.ts';
 import { IS_APP, normalizeServerAddress, serverAddress, setServerAddress } from '../lib/client.ts';
@@ -117,50 +118,61 @@ export function Login({ session }: { session: SessionState }) {
         </p>
       )}
       <form className="login-form" onSubmit={submit} noValidate>
-        {IS_APP && (
-          <div className="field">
-            <label htmlFor="server" className="field-label">
-              Server
-            </label>
-            <input
+        <FieldSheet>
+          {IS_APP && (
+            <FieldRow
               id="server"
-              className="input"
-              type="url"
-              inputMode="url"
-              autoComplete="url"
+              label="Server"
+              mark={<ServerIcon />}
+              invalid={error === 'server'}
+              below={error === 'server' ? <ErrorLine kind="server" /> : undefined}
+            >
+              <input
+                id="server"
+                className="field-row-input"
+                type="url"
+                inputMode="url"
+                autoComplete="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={server}
+                aria-invalid={error === 'server' ? true : undefined}
+                onChange={(e) => setServer(e.target.value)}
+                onBlur={() => server.trim() && applyServer()}
+              />
+            </FieldRow>
+          )}
+          <FieldRow id="login" label="Login" mark={<PersonIcon />}>
+            <input
+              id="login"
+              className="field-row-input"
+              type="text"
+              autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
-              value={server}
-              aria-invalid={error === 'server' ? true : undefined}
-              onChange={(e) => setServer(e.target.value)}
-              onBlur={() => server.trim() && applyServer()}
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
             />
-            {error === 'server' && <ErrorLine kind="server" />}
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor="login" className="field-label">
-            Login
-          </label>
-          <input
-            id="login"
-            className="input"
-            type="text"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="password" className="field-label">
-            Password
-          </label>
-          <div className="password-wrap">
+          </FieldRow>
+          <FieldRow
+            id="password"
+            label="Password"
+            invalid={passwordInvalid}
+            mark={
+              <button type="button" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>
+                {show ? <EyeOffIcon /> : <EyeIcon />}
+              </button>
+            }
+            below={
+              <>
+                {creating && <FieldHint id="password-hint">At least {MIN_PASSWORD_LENGTH} characters</FieldHint>}
+                {error && error !== 'server' && !creating && <ErrorLine kind={error} />}
+              </>
+            }
+          >
             <input
               id="password"
-              className="input"
+              className="field-row-input"
               type={show ? 'text' : 'password'}
               autoComplete={creating ? 'new-password' : 'current-password'}
               value={password}
@@ -168,40 +180,27 @@ export function Login({ session }: { session: SessionState }) {
               aria-describedby={[creating ? 'password-hint' : '', error && !creating ? 'login-error' : ''].join(' ').trim() || undefined}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <button
-              type="button"
-              className="password-toggle"
-              aria-label={show ? 'Hide password' : 'Show password'}
-              onClick={() => setShow(!show)}
-            >
-              {show ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
-          </div>
+          </FieldRow>
           {creating && (
-            <div id="password-hint" className="hint">
-              At least {MIN_PASSWORD_LENGTH} characters
-            </div>
-          )}
-          {error && error !== 'server' && !creating && <ErrorLine kind={error} />}
-        </div>
-        {creating && (
-          <div className="field">
-            <label htmlFor="repeat" className="field-label">
-              Repeat the password
-            </label>
-            <input
+            <FieldRow
               id="repeat"
-              className="input"
-              type={show ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={repeat}
-              aria-invalid={error === 'mismatch' ? true : undefined}
-              aria-describedby={error ? 'login-error' : undefined}
-              onChange={(e) => setRepeat(e.target.value)}
-            />
-            {error && error !== 'server' && <ErrorLine kind={error} />}
-          </div>
-        )}
+              label="Repeat the password"
+              invalid={error === 'mismatch'}
+              below={error && error !== 'server' ? <ErrorLine kind={error} /> : undefined}
+            >
+              <input
+                id="repeat"
+                className="field-row-input"
+                type={show ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={repeat}
+                aria-invalid={error === 'mismatch' ? true : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
+                onChange={(e) => setRepeat(e.target.value)}
+              />
+            </FieldRow>
+          )}
+        </FieldSheet>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {creating ? (busy ? 'Creating…' : 'Create account') : busy ? 'Logging in…' : 'Log in'}
         </button>
@@ -213,9 +212,8 @@ export function Login({ session }: { session: SessionState }) {
 
 function ErrorLine({ kind }: { kind: LoginError }) {
   return (
-    <div id="login-error" className="error" role="alert">
-      <AlertIcon />
+    <FieldError id="login-error" alert>
       {MESSAGES[kind]}
-    </div>
+    </FieldError>
   );
 }

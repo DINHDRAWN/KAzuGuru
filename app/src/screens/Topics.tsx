@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { ValidationError, type Topic } from '@kazuguru/shared';
+import { FieldError, FieldRow, FieldSheet } from '../components/Field.tsx';
 import { AlertIcon, CloseIcon, PlusIcon, UpIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useTopics } from '../db/hooks.ts';
@@ -87,36 +88,35 @@ export function Topics() {
         <p className="subtitle">Only you add, rename or delete topics.</p>
       </div>
 
-      <form className="field" onSubmit={add} noValidate>
-        <label htmlFor="new-topic" className="field-label">
-          New topic
-        </label>
-        <div className="input-row">
-          <input
+      <form onSubmit={add} noValidate>
+        <FieldSheet>
+          <FieldRow
             id="new-topic"
-            ref={newInput}
-            className="input"
-            type="text"
-            autoComplete="off"
-            value={newName}
-            aria-invalid={addError ? true : undefined}
-            aria-describedby={addError ? 'new-topic-error' : undefined}
-            onChange={(e) => {
-              setNewName(e.target.value);
-              if (addError) setAddError(null);
-            }}
-          />
-          <button type="submit" className="btn btn-primary btn-icon-start">
-            <PlusIcon />
-            Add
-          </button>
-        </div>
-        {addError && (
-          <div id="new-topic-error" className="error">
-            <AlertIcon />
-            {addError}
-          </div>
-        )}
+            label="New topic"
+            invalid={!!addError}
+            mark={
+              <button type="submit" aria-label="Add">
+                <PlusIcon />
+              </button>
+            }
+            below={addError ? <FieldError id="new-topic-error">{addError}</FieldError> : undefined}
+          >
+            <input
+              id="new-topic"
+              ref={newInput}
+              className="field-row-input"
+              type="text"
+              autoComplete="off"
+              value={newName}
+              aria-invalid={addError ? true : undefined}
+              aria-describedby={addError ? 'new-topic-error' : undefined}
+              onChange={(e) => {
+                setNewName(e.target.value);
+                if (addError) setAddError(null);
+              }}
+            />
+          </FieldRow>
+        </FieldSheet>
       </form>
 
       {topics.length === 0 ? (

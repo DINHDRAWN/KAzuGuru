@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ValidationError, type MaterialKind } from '@kazuguru/shared';
-import { AlertIcon, CheckIcon, CloseIcon, FileIcon, PlusIcon } from '../components/Icons.tsx';
+import { FieldError, FieldRow, FieldSheet } from '../components/Field.tsx';
+import { AlertIcon, CheckIcon, CloseIcon, PlusIcon } from '../components/Icons.tsx';
 import { LATER } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useTopics } from '../db/hooks.ts';
@@ -113,24 +114,28 @@ export function AddMaterial() {
       </button>
 
       {files.length > 0 && (
-        <ul className="plain-list file-list" aria-label="Chosen files">
-          {files.map((file) => {
+        <ul className="plain-list field-sheet" aria-label="Chosen files">
+          {files.map((file, index) => {
             const problem = fileProblem(file);
+            const id = `chosen-file-${index}`;
             return (
-              <li key={`${file.name}-${file.size}`} className="file-card">
-                <FileIcon />
-                <div className="file-card-main">
-                  <span className="row-title-small">{file.name}</span>
-                  <span className={problem ? 'row-detail error-text' : 'row-detail'}>{problem ?? 'Ready to add'}</span>
-                </div>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={`Remove ${file.name}`}
-                  onClick={() => setFiles((current) => current.filter((f) => f !== file))}
-                >
-                  <CloseIcon />
-                </button>
+              <li key={`${file.name}-${file.size}`}>
+                <FieldRow
+                  id={id}
+                  label={problem ? 'Cannot be added' : 'Ready to add'}
+                  value={file.name}
+                  invalid={!!problem}
+                  below={problem ? <FieldError id={`${id}-error`}>{problem}</FieldError> : undefined}
+                  mark={
+                    <button
+                      type="button"
+                      aria-label={`Remove ${file.name}`}
+                      onClick={() => setFiles((current) => current.filter((f) => f !== file))}
+                    >
+                      <CloseIcon />
+                    </button>
+                  }
+                />
               </li>
             );
           })}
@@ -209,45 +214,44 @@ function NewTopicField(props: { courseId: string; onAdded: (id: string) => void;
   }
 
   return (
-    <form className="field new-topic-field" onSubmit={add} noValidate>
-      <label htmlFor="new-topic" className="field-label">
-        New topic
-      </label>
-      <div className="input-row">
-        <input
+    <form className="new-topic-field" onSubmit={add} noValidate>
+      <FieldSheet>
+        <FieldRow
           id="new-topic"
-          className="input"
-          type="text"
-          autoComplete="off"
-          autoFocus
-          value={name}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'new-topic-error' : undefined}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (error) setError(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              props.onCancel();
-            }
-          }}
-        />
-        <button type="submit" className="btn btn-primary btn-icon-start">
-          <PlusIcon />
-          Add
-        </button>
-        <button type="button" className="icon-button" aria-label="Cancel new topic" onClick={props.onCancel}>
-          <CloseIcon />
-        </button>
-      </div>
-      {error && (
-        <div id="new-topic-error" className="error">
-          <AlertIcon />
-          {error}
-        </div>
-      )}
+          label="New topic"
+          invalid={!!error}
+          mark={
+            <button type="submit" aria-label="Add">
+              <PlusIcon />
+            </button>
+          }
+          below={error ? <FieldError id="new-topic-error">{error}</FieldError> : undefined}
+        >
+          <input
+            id="new-topic"
+            className="field-row-input"
+            type="text"
+            autoComplete="off"
+            autoFocus
+            value={name}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'new-topic-error' : undefined}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (error) setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                props.onCancel();
+              }
+            }}
+          />
+        </FieldRow>
+      </FieldSheet>
+      <button type="button" className="btn btn-text new-topic-cancel" aria-label="Cancel new topic" onClick={props.onCancel}>
+        Cancel
+      </button>
     </form>
   );
 }

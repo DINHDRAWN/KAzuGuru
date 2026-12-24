@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { parseNumber, type AttemptAnswer, type Exercise, type NumericSolution, type TextSolution } from '@kazuguru/shared';
+import { FieldRow, FieldSheet, FieldUnit } from './Field.tsx';
 
 /**
  * Answering an exercise (E2; screens 26, 28, 30, 31, 33): multiple choice, a number with its
@@ -33,31 +34,15 @@ export function AnswerEditor(props: { exercise: Exercise; answer: AttemptAnswer 
   if (exercise.type === 'numeric') {
     return (
       <>
-        <label className="field">
-          <span className="field-label">Result</span>
-          <span className="result-row">
-            <input
-              className="input result-input"
-              inputMode="decimal"
-              autoComplete="off"
-              value={typed}
-              onChange={(e) => {
-                setTyped(e.target.value);
-                onChange({ value: parseNumber(e.target.value), working: numeric.working });
-              }}
-            />
-            {unit && <span className="result-unit">{unit}</span>}
-          </span>
-        </label>
-        <label className="field">
-          <span className="field-label">Working</span>
-          <textarea
-            className="paper-input mono-input"
-            rows={6}
-            value={numeric.working}
-            onChange={(e) => onChange({ value: numeric.value, working: e.target.value })}
-          />
-        </label>
+        <ResultField
+          value={typed}
+          unit={unit}
+          onChange={(value) => {
+            setTyped(value);
+            onChange({ value: parseNumber(value), working: numeric.working });
+          }}
+        />
+        <LongAnswer label="Working" mono value={numeric.working} onChange={(working) => onChange({ value: numeric.value, working })} />
       </>
     );
   }
@@ -66,11 +51,53 @@ export function AnswerEditor(props: { exercise: Exercise; answer: AttemptAnswer 
     return <CodeEditor value={code} onChange={(v) => onChange({ code: v })} label={language ? `Your code (${language})` : 'Your code'} />;
   }
   const text = answer && 'text' in answer ? answer.text : '';
+  return <LongAnswer label="Your answer" points={exercise.points} value={text} onChange={(v) => onChange({ text: v })} />;
+}
+
+/** A number answer: a row on a sheet, with its unit in the margin (DESIGN.md, Patterns; screen 48). */
+export function ResultField(props: { value: string; unit: string | null; onChange: (value: string) => void }) {
+  const id = useId();
   return (
-    <label className="field field-grow">
-      <span className="field-label">Your answer</span>
-      <textarea className="paper-input" rows={10} value={text} onChange={(e) => onChange({ text: e.target.value })} />
-    </label>
+    <FieldSheet>
+      <FieldRow id={id} label="Result" mark={props.unit ? <FieldUnit>{props.unit}</FieldUnit> : undefined}>
+        <input
+          id={id}
+          className="field-row-input result-input"
+          inputMode="decimal"
+          autoComplete="off"
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+      </FieldRow>
+    </FieldSheet>
+  );
+}
+
+/**
+ * A long answer: one sheet of lined paper, with the points the question is worth at the top of the
+ * margin (screen 48). Working for a number is shorter, in the mono font, and has no points.
+ */
+export function LongAnswer(props: { label: string; value: string; onChange: (value: string) => void; points?: number; mono?: boolean }) {
+  const id = useId();
+  return (
+    <div className={props.mono ? 'field' : 'field field-grow'}>
+      <label htmlFor={id} className="field-label">
+        {props.label}
+      </label>
+      <div className={props.mono ? 'answer-sheet answer-sheet-short' : 'answer-sheet'}>
+        <textarea
+          id={id}
+          className={props.mono ? 'answer-paper mono-input' : 'answer-paper'}
+          rows={props.mono ? 6 : 10}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+        />
+        {/* The points are also said at the top of the question, so screen readers skip this copy. */}
+        <span className="answer-margin" aria-hidden="true">
+          {props.points !== undefined && (Number.isInteger(props.points) ? props.points : props.points.toFixed(1))}
+        </span>
+      </div>
+    </div>
   );
 }
 

@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EXAM_MINUTES, EXAM_POINTS, MAX_SET_SIZE, ValidationError, type Difficulty, type ExerciseType } from '@kazuguru/shared';
-import { CloseIcon } from '../components/Icons.tsx';
+import { FieldSheet, FieldUnit } from '../components/Field.tsx';
+import { CloseIcon, HashIcon } from '../components/Icons.tsx';
 import { LATER } from '../components/Later.tsx';
 import { useCourse, useMaterials, useTopics } from '../db/hooks.ts';
 import { createSet } from '../db/exercises.ts';
@@ -151,14 +152,42 @@ export function Create() {
                 ))}
               </div>
             </section>
-            {exam ? (
-              <>
-                <Stepper label="Minutes" value={minutes} min={EXAM_MINUTES.min} max={EXAM_MINUTES.max} step={5} onChange={setMinutes} />
-                <Stepper label="Total points" value={points} min={EXAM_POINTS.min} max={EXAM_POINTS.max} step={5} onChange={setPoints} />
-              </>
-            ) : (
-              <Stepper label="Number of exercises" value={count} min={1} max={MAX_SET_SIZE} step={1} onChange={setCount} less="Fewer" more="More" />
-            )}
+            <FieldSheet>
+              {exam ? (
+                <>
+                  <Stepper
+                    label="Minutes"
+                    mark={<FieldUnit>min</FieldUnit>}
+                    value={minutes}
+                    min={EXAM_MINUTES.min}
+                    max={EXAM_MINUTES.max}
+                    step={5}
+                    onChange={setMinutes}
+                  />
+                  <Stepper
+                    label="Total points"
+                    mark={<FieldUnit>points</FieldUnit>}
+                    value={points}
+                    min={EXAM_POINTS.min}
+                    max={EXAM_POINTS.max}
+                    step={5}
+                    onChange={setPoints}
+                  />
+                </>
+              ) : (
+                <Stepper
+                  label="Number of exercises"
+                  mark={<HashIcon />}
+                  value={count}
+                  min={1}
+                  max={MAX_SET_SIZE}
+                  step={1}
+                  onChange={setCount}
+                  less="Fewer"
+                  more="More"
+                />
+              )}
+            </FieldSheet>
           </>
         )}
       </main>
@@ -177,14 +206,33 @@ export function Create() {
   );
 }
 
-function Stepper(props: { label: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; less?: string; more?: string }) {
+/**
+ * A number chosen with − and +, as a row on the sheet: label on top, the number below, the buttons
+ * at the right and the unit in the margin (DESIGN.md, Patterns).
+ */
+function Stepper(props: {
+  label: string;
+  mark: ReactNode;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (n: number) => void;
+  less?: string;
+  more?: string;
+}) {
   const id = useId();
   return (
-    <div className="count-row">
-      <span className="create-heading" id={id}>
-        {props.label}
-      </span>
-      <div className="stepper" role="group" aria-labelledby={id}>
+    <div className="field-row field-row-static stepper-row" role="group" aria-labelledby={id}>
+      <div className="field-row-main">
+        <span className="field-row-label" id={id}>
+          {props.label}
+        </span>
+        <output className="field-row-value stepper-value" aria-live="polite">
+          {props.value}
+        </output>
+      </div>
+      <div className="stepper-buttons">
         <button
           type="button"
           aria-label={props.less ?? `Less ${props.label.toLowerCase()}`}
@@ -193,7 +241,6 @@ function Stepper(props: { label: string; value: number; min: number; max: number
         >
           −
         </button>
-        <output aria-live="polite">{props.value}</output>
         <button
           type="button"
           aria-label={props.more ?? `More ${props.label.toLowerCase()}`}
@@ -203,6 +250,7 @@ function Stepper(props: { label: string; value: number; min: number; max: number
           +
         </button>
       </div>
+      <span className="field-row-mark">{props.mark}</span>
     </div>
   );
 }
