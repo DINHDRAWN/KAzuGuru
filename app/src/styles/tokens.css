@@ -27,15 +27,68 @@
   /* The printed export (screen 39): secondary text and rules on the white page. */
   --page-muted: #525d76;
   --page-line: #d5dce8;
+  /* Bars that float over the page: the bottom bar and the Ask bar. */
+  --raised: #14171e;
   --scrim: rgb(5 8 16 / 0.72);
   /* Laid over a button, row, chip or tab while it is pressed. */
   --pressed: rgb(255 255 255 / 0.08);
+
+  /* Course colours (C6): a light tone for the icon and a dark tone for the tile behind it. */
+  --course-blue: #a3b8ff;
+  --course-blue-tile: #1a2340;
+  --course-teal: #6fd3c4;
+  --course-teal-tile: #0e2e2a;
+  --course-green: #9bd186;
+  --course-green-tile: #1a2e14;
+  --course-yellow: #e6cb62;
+  --course-yellow-tile: #312a0c;
+  --course-violet: #cdb4ff;
+  --course-violet-tile: #2a1e47;
+  --course-pink: #f5a8d3;
+  --course-pink-tile: #3a1a2e;
+  --course-grey: #c3cad8;
+  --course-grey-tile: #22262f;
 
   --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
 
   --radius: 8px;
   --side: 20px;
+}
+
+/* V1: the app colour replaces these tokens. Blue is the default, with the values above. */
+:root[data-color='teal'] {
+  --primary: #0f766e;
+  --primary-text: #7fd8cb;
+  --selected: #0e2e2a;
+  --selected-border: #4db5a7;
+  --selected-text: #bdede5;
+}
+
+:root[data-color='violet'] {
+  --primary: #7440d6;
+  --primary-text: #cdb4ff;
+  --selected: #2a1e47;
+  --selected-border: #a888ee;
+  --selected-text: #e4d7ff;
+}
+
+:root[data-color='grey'] {
+  --primary: #566074;
+  --primary-text: #c9d1e0;
+  --selected: #22262f;
+  --selected-border: #96a0b5;
+  --selected-text: #e1e6f0;
+}
+
+/* V1: the dark blue background. Black is the default, with the values above. */
+:root[data-background='dark-blue'] {
+  --background: #0e1424;
+  --surface: #182036;
+  --raised: #1e2742;
+  --line: #2e3a5a;
+  --control-border: #7482a6;
+  --paper-line: #26314f;
 }
 
 /* The printed export (screen 39) is white, also in the page margins: browsers would otherwise paint
