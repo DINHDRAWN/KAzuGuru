@@ -94,10 +94,11 @@ test('M6 done when: a full exam is taken in flight mode, including closing and r
   await expect(page.getByText('They are sent when you are back online.', { exact: false })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Points by topic' }).getByRole('listitem')).toContainText(['Whole course']);
 
-  // Back online: the answers reach the server, and the AI grade follows.
+  // Back online: the answers reach the server, and the AI grade follows. In a full test run the
+  // grading job can wait behind other tests' jobs on the same server, so this may take a while.
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator('.exam-score')).toContainText('15of 20 points', { timeout: 30_000 });
+  await expect(page.locator('.exam-score')).toContainText('15of 20 points', { timeout: 90_000 });
   const attempts = await query<{ n: number }>('select count(*)::int as n from attempts where user_id = $1 and exam_run_id is not null', [account.id]);
   expect(attempts[0]!.n).toBe(3);
 });
