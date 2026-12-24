@@ -52,7 +52,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | ID | Requirement |
 |---|---|
 | C1 | Create, rename, archive and delete a course, with an optional exam date |
-| C2 | Upload PDFs, images and text files, and label each as script, slides, exercise sheet, old exam or notes, and assign it to topics or the whole course |
+| C2 | Upload PDFs, images and text files, and label each as script, slides, exercise sheet, old exam or notes, and assign it to topics or the whole course, and add a new topic there |
 | C3 | Show processing progress per file, and allow a retry when a file fails |
 | C4 | Let the user add, rename, reorder and delete topics; after deleting one, offer Undo for 10 seconds; the AI never creates topics |
 | C5 | Open any source page inside the app |

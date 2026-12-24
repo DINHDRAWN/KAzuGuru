@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ValidationError, type MaterialKind } from '@kazuguru/shared';
 import { AlertIcon, CheckIcon, CloseIcon, FileIcon, PlusIcon } from '../components/Icons.tsx';
@@ -6,6 +6,7 @@ import { LATER } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { useCourse, useTopics } from '../db/hooks.ts';
 import { addMaterials, fileProblem } from '../db/materials.ts';
+import { addTopic } from '../db/topics.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { KIND_LABELS } from './kinds.ts';
@@ -23,11 +24,27 @@ export function AddMaterial() {
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [addingTopic, setAddingTopic] = useState(false);
+  const newTopicChip = useRef<HTMLButtonElement>(null);
+  const focusNewTopicChip = useRef(false);
+
+  // After the field closes, the chip is back; give it the keyboard focus again.
+  useEffect(() => {
+    if (!addingTopic && focusNewTopicChip.current) {
+      focusNewTopicChip.current = false;
+      newTopicChip.current?.focus();
+    }
+  }, [addingTopic]);
 
   if (course === undefined || topics === undefined) return null;
   if (course === null) return <CourseNotFound />;
   const coursePath = `/courses/${course.id}`;
   const away = server?.status === 'away';
+
+  function closeNewTopic() {
+    focusNewTopicChip.current = true;
+    setAddingTopic(false);
+  }
 
   function toggleTopic(id: string | null) {
     setError('');
@@ -146,10 +163,92 @@ export function AddMaterial() {
               {topic.name}
             </Chip>
           ))}
+          {!addingTopic && (
+            <button type="button" ref={newTopicChip} className="chip chip-new" onClick={() => setAddingTopic(true)}>
+              <PlusIcon />
+              New topic
+            </button>
+          )}
         </div>
-        {topics.length === 0 && <p className="hint">This course has no topics yet. The pages are matched to topics you add later.</p>}
+        {addingTopic && (
+          <NewTopicField
+            courseId={course.id}
+            onAdded={(id) => {
+              setError('');
+              setTopicIds((current) => [...current, id]);
+              closeNewTopic();
+            }}
+            onCancel={closeNewTopic}
+          />
+        )}
+        {topics.length === 0 && !addingTopic && (
+          <p className="hint">This course has no topics yet. The pages are matched to the topics you add here or later.</p>
+        )}
       </section>
     </SubScreen>
+  );
+}
+
+/**
+ * C2/C4: the user adds a topic that is not there yet without leaving the screen. It is saved on the
+ * device like on the Topics screen, so it also works offline; the AI never creates topics (rule 3).
+ */
+function NewTopicField(props: { courseId: string; onAdded: (id: string) => void; onCancel: () => void }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    try {
+      const topic = await addTopic(props.courseId, name);
+      props.onAdded(topic.id);
+    } catch (e) {
+      if (!(e instanceof ValidationError)) throw e;
+      setError(e.message);
+    }
+  }
+
+  return (
+    <form className="field new-topic-field" onSubmit={add} noValidate>
+      <label htmlFor="new-topic" className="field-label">
+        New topic
+      </label>
+      <div className="input-row">
+        <input
+          id="new-topic"
+          className="input"
+          type="text"
+          autoComplete="off"
+          autoFocus
+          value={name}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'new-topic-error' : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (error) setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              props.onCancel();
+            }
+          }}
+        />
+        <button type="submit" className="btn btn-primary btn-icon-start">
+          <PlusIcon />
+          Add
+        </button>
+        <button type="button" className="icon-button" aria-label="Cancel new topic" onClick={props.onCancel}>
+          <CloseIcon />
+        </button>
+      </div>
+      {error && (
+        <div id="new-topic-error" className="error">
+          <AlertIcon />
+          {error}
+        </div>
+      )}
+    </form>
   );
 }
 

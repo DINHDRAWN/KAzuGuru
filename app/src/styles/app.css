@@ -1107,6 +1107,17 @@ a {
   background: var(--selected);
 }
 
+/* Add material: a topic that is not there yet, dashed like the drop zone. */
+.chip-new {
+  border-style: dashed;
+  background: transparent;
+  color: var(--primary-text);
+}
+
+.new-topic-field {
+  margin-top: 12px;
+}
+
 .course-actions {
   display: flex;
   flex-direction: column;
