@@ -28,6 +28,8 @@
   --page-muted: #525d76;
   --page-line: #d5dce8;
   --scrim: rgb(5 8 16 / 0.72);
+  /* Laid over a button, row, chip or tab while it is pressed. */
+  --pressed: rgb(255 255 255 / 0.08);
 
   --font-text: 'Schibsted Grotesk', system-ui, sans-serif;
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;

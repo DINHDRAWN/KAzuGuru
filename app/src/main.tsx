@@ -25,3 +25,6 @@ createRoot(document.getElementById('root')!).render(
 
 keepAppUpdated(router);
 sync.start();
+
+// iPhone browsers show the pressed look (:active) only on pages that listen for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });

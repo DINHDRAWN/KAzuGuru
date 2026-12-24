@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { OfflineIcon } from '../components/Icons.tsx';
 import { TabScreen } from '../components/Screens.tsx';
 import { useCourses, useDue, useWeakestTopics } from '../db/hooks.ts';
-import type { DueExercise } from '../db/repetition.ts';
+import type { DueExercise, TopicStats } from '../db/repetition.ts';
 import type { Course } from '@kazuguru/shared';
 import { useServerState, useWaiting } from '../sync/hooks.ts';
 import { examsForHome, formatDateWithWeekday, todayLocal } from '../lib/dates.ts';
@@ -32,6 +32,8 @@ export function Home() {
   const firstStart = courses.length === 0;
   const exams = examsForHome(courses, todayLocal());
   const anyDated = exams.some((e) => e.daysLeft !== null);
+  // Nothing due: the weakest topic is the next thing to practise.
+  const next = due.length === 0 ? weakest[0] : undefined;
 
   return (
     <TabScreen title="Home" tagline={firstStart} action={waitingAction}>
@@ -54,6 +56,11 @@ export function Home() {
           {due.length > 0 && (
             <Link to="/practice?due=1" className="hero-button">
               Start practice
+            </Link>
+          )}
+          {next && (
+            <Link to={practiseTopic(next)} className="hero-button">
+              Practise {next.name}
             </Link>
           )}
         </section>
@@ -115,8 +122,11 @@ export function Home() {
           <ul className="card plain-list">
             {weakest.map((topic) => (
               <li key={topic.topicId} className="row">
-                <Link to={`/courses/${topic.courseId}`} className="row-main row-link">
-                  <span className="row-title-small">{topic.name}</span>
+                <Link to={practiseTopic(topic)} className="row-main row-link">
+                  <span className="row-title-small">
+                    <span className="visually-hidden">Practise </span>
+                    {topic.name}
+                  </span>
                   <span className="row-detail">{courses.find((c) => c.id === topic.courseId)?.name}</span>
                 </Link>
                 <span className={topic.score! < 50 ? 'row-margin row-margin-low' : 'row-margin'}>
@@ -130,6 +140,11 @@ export function Home() {
       </section>
     </TabScreen>
   );
+}
+
+/** A weakest topic opens its practice at once; closing it comes back to Home. */
+function practiseTopic(topic: TopicStats): string {
+  return `/courses/${topic.courseId}/practice?topics=${topic.topicId}&from=home`;
 }
 
 /** "5 from Example course 1, 14 from Example course 2" */

@@ -14,7 +14,9 @@ import {
 import { ChevronIcon, CloseIcon, FileIcon } from '../components/Icons.tsx';
 import { answerExercise, practiceOrder, selfGrade } from '../db/exercises.ts';
 import { dueExercises } from '../db/repetition.ts';
-import { useAttempt, useCourse, useExercise, usePhoto, useSourcePages, useTopics } from '../db/hooks.ts';
+import { useAttempt, useCourse, useExercise, usePhoto, useRoundResults, useSourcePages, useTopics } from '../db/hooks.ts';
+import type { RoundRow } from '../db/exercises.ts';
+import { comesBackText, roundTotals } from '../lib/practiceRound.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { CameraIcon, CodeEditor, PhotoPreview } from '../components/AnswerEditor.tsx';
@@ -65,7 +67,8 @@ export function Practice() {
   if (!allCourses && !course) return <CourseNotFound />;
 
   const total = session.ids.length;
-  const close = course ? `/courses/${course.id}` : '/';
+  // Started on Home (its weakest topics): closing goes back there.
+  const close = course && params.get('from') !== 'home' ? `/courses/${course.id}` : '/';
   const go = (index: number) => setParams((p) => ({ ...Object.fromEntries(p), n: String(index) }), { replace: true });
 
   if (total === 0) {
@@ -94,6 +97,13 @@ export function Practice() {
           setSession(null);
           go(1);
         }}
+        missedAgain={(ids) => {
+          const next = { ids, attempts: {} };
+          saveSession(key, next);
+          setSession(next);
+          go(1);
+        }}
+        open={go}
         onBack={() => {
           endSession(key);
           navigate(close);
@@ -547,23 +557,107 @@ export function Sources({ exercise }: { exercise: Exercise }) {
   );
 }
 
-function Finished(props: { close: string; session: Session; again: () => void; onBack: () => void }) {
+/** An answer's points to the right of the red margin. DESIGN: only a total of 0 uses the correction colour. */
+function RoundMargin({ row }: { row: RoundRow }) {
+  const text = `${row.points === null ? '–' : pointsText(row.points)}/${pointsText(row.max)}`;
+  const tone = row.points === null ? ' row-margin-muted' : row.points === 0 ? ' row-margin-low' : '';
+  return <span className={`row-margin${text.length > 5 ? ' row-margin-wide' : ''}${tone}`}>{text}</span>;
+}
+
+/** What a row says about an answer of the round. */
+function roundComment(row: RoundRow): string {
+  if (row.points === null) return 'Waits for grading';
+  if (row.exercise.type === 'flashcard') return row.points > 0 ? 'Knew it' : 'Not yet';
+  if (row.points >= row.max) return 'All points';
+  if (row.points === 0) return 'No points';
+  const lost = row.max - row.points;
+  return `Lost ${pointsText(lost)} ${lost === 1 ? 'point' : 'points'}`;
+}
+
+/**
+ * The end of a round: the points, every answer with its points in the margin (tap one to see its
+ * solution again), when they come back (R2), and the ones that lost points to practise at once.
+ */
+function Finished(props: {
+  close: string;
+  session: Session;
+  again: () => void;
+  missedAgain: (ids: string[]) => void;
+  open: (n: number) => void;
+  onBack: () => void;
+}) {
+  const rows = useRoundResults(props.session.ids, props.session.attempts);
+  if (!rows) return null;
+  const total = props.session.ids.length;
   const done = Object.keys(props.session.attempts).length;
+  const totals = roundTotals(rows);
+  const missed = rows.filter((r) => r.points !== null && r.points < r.max);
+  const comesBack = comesBackText(
+    rows.map((r) => r.due),
+    localDay(new Date()),
+  );
+  const back = (
+    <button type="button" className={missed.length > 0 ? 'btn btn-secondary' : 'btn btn-primary'} onClick={props.onBack}>
+      {props.close === '/' ? 'Back to Home' : 'Back to the course'}
+    </button>
+  );
+
   return (
-    <PracticeFrame close={props.close} progress={1} label={`${props.session.ids.length}/${props.session.ids.length}`}>
+    <PracticeFrame close={props.close} progress={1} label={`${total}/${total}`}>
       <main className="screen-main practice-main">
         <h1 className="exercise-title">Practice done</h1>
         <p>
-          You answered {done} of {props.session.ids.length} {props.session.ids.length === 1 ? 'exercise' : 'exercises'}.
+          You answered {done} of {total} {total === 1 ? 'exercise' : 'exercises'}.
         </p>
+        {rows.length > 0 && (
+          <>
+            <div className="exam-score" role="status">
+              <span className="set-number">{pointsText(totals.points)}</span>
+              <span>
+                <strong>
+                  of {pointsText(totals.max)} points{totals.waiting > 0 ? ' graded so far' : ''}
+                </strong>
+                {totals.waiting > 0 && (
+                  <span className="subtitle">{totals.waiting === 1 ? '1 answer waits' : `${totals.waiting} answers wait`} for grading</span>
+                )}
+              </span>
+            </div>
+            {comesBack && <p className="note">{comesBack}</p>}
+            <section className="section" aria-labelledby="round-answers">
+              <h2 id="round-answers" className="section-title">
+                Your answers
+              </h2>
+              <ul className="card plain-list" aria-labelledby="round-answers">
+                {rows.map((row) => (
+                  <li key={row.exercise.id} className="row">
+                    <button type="button" className="row-link row-main" onClick={() => props.open(row.n)}>
+                      <span className="row-title-small">{title(row.exercise)}</span>
+                      <span className="row-detail">{roundComment(row)}</span>
+                    </button>
+                    <RoundMargin row={row} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
       </main>
       <footer className="screen-footer">
-        <button type="button" className="btn btn-primary" onClick={props.onBack}>
-          Back to the course
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={props.again}>
-          Practise again
-        </button>
+        {missed.length > 0 ? (
+          <>
+            <button type="button" className="btn btn-primary" onClick={() => props.missedAgain(missed.map((r) => r.exercise.id))}>
+              {missed.length === 1 ? 'Practise the one you missed' : `Practise the ${missed.length} you missed`}
+            </button>
+            {back}
+          </>
+        ) : (
+          <>
+            {back}
+            <button type="button" className="btn btn-secondary" onClick={props.again}>
+              Practise again
+            </button>
+          </>
+        )}
       </footer>
     </PracticeFrame>
   );

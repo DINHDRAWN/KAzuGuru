@@ -36,5 +36,5 @@ test('exam questions are practised only after the exam; then all answers and wea
   await page.getByRole('button', { name: 'Practise weak topics' }).click();
   await expect(page.getByText('1/2', { exact: true })).toBeVisible();
   await page.goto(`/courses/${courseId}?tab=exams`);
-  await expect(page.getByRole('list', { name: 'Mock exams' }).getByRole('listitem')).toContainText('Last result: 0 of 10 points');
+  await expect(page.getByRole('list', { name: 'Mock exams' }).getByRole('listitem')).toContainText('Last result: 0/10');
 });

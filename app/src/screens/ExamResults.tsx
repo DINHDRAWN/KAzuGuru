@@ -152,7 +152,9 @@ export function ExamResults() {
                     </Link>
                   )}
                   {/* DESIGN: a total is in ink; only a total of 0 uses the correction colour. */}
-                  <span className={r.points === 0 && r.open === 0 ? 'row-margin row-margin-low' : 'row-margin'}>
+                  <span
+                    className={`row-margin${`${pointsText(r.points)}/${pointsText(r.max)}`.length > 5 ? ' row-margin-wide' : ''}${r.points === 0 && r.open === 0 ? ' row-margin-low' : ''}`}
+                  >
                     {pointsText(r.points)}/{pointsText(r.max)}
                   </span>
                 </li>

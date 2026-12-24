@@ -391,7 +391,7 @@ function SetsTab({ course, topics }: { course: CourseRecord; topics: Topic[] }) 
         <div className="empty-card">The exercises you create appear here, to practise again at any time.</div>
       ) : (
         <ul className="card plain-list" aria-label="Exercise sets">
-          {sets.map(({ set, exercises, lastPractised }) => {
+          {sets.map(({ set, exercises, lastPractised, score }) => {
             const unit = set.from_summary_id ? (exercises === 1 ? 'card' : 'cards') : exercises === 1 ? 'exercise' : 'exercises';
             return (
               <li key={set.id} className="row">
@@ -402,6 +402,17 @@ function SetsTab({ course, topics }: { course: CourseRecord; topics: Topic[] }) 
                   </span>
                   <span className="row-detail">{lastPractised ? `Last practised ${formatWhen(lastPractised)}` : 'Not practised yet'}</span>
                 </Link>
+                {/* R4: scored like a topic, out of 100, in the margin. */}
+                {score === null ? (
+                  <span className="row-margin row-margin-muted">
+                    –<span className="visually-hidden">no score yet</span>
+                  </span>
+                ) : (
+                  <span className={score < 50 ? 'row-margin row-margin-low' : 'row-margin'}>
+                    {score}
+                    <span className="visually-hidden"> out of 100</span>
+                  </span>
+                )}
               </li>
             );
           })}
@@ -414,21 +425,46 @@ function SetsTab({ course, topics }: { course: CourseRecord; topics: Topic[] }) 
   );
 }
 
+/** The last result of a mock exam to the right of the red margin, like every score (DESIGN, Layout). */
+function ExamMargin({ last }: { last?: { points: number; max: number; open: number } }) {
+  if (!last) {
+    return (
+      <span className="row-margin row-margin-muted">
+        –<span className="visually-hidden">no result yet</span>
+      </span>
+    );
+  }
+  const text = `${pointsText(last.points)}/${pointsText(last.max)}`;
+  // DESIGN: a total is in ink; only a total of 0 uses the correction colour.
+  const low = last.points === 0 && last.open === 0 ? ' row-margin-low' : '';
+  return (
+    <span className={`row-margin${text.length > 5 ? ' row-margin-wide' : ''}${low}`}>
+      <span className="visually-hidden">Last result: </span>
+      {text}
+    </span>
+  );
+}
+
+const pointsText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 /** The mock exams of a course, with how far each one is (M1). */
 function ExamsTab({ courseId }: { courseId: string }) {
   const exams = useExams(courseId);
   const state = useLiveQuery(async () => {
-    const result = new Map<string, string>();
+    const result = new Map<string, { detail: string; last?: { points: number; max: number; open: number } }>();
     for (const exam of exams ?? []) {
       const runs = await listRuns(exam.id);
       const running = runs.find((r) => r.handed_in_at === null);
       if (running) {
         const left = Math.ceil(timeLeftMs(running, exam) / 60_000);
-        result.set(exam.id, `In progress, ${left} ${left === 1 ? 'minute' : 'minutes'} left`);
+        result.set(exam.id, { detail: `In progress, ${left} ${left === 1 ? 'minute' : 'minutes'} left` });
       } else if (runs[0]) {
         const r = examResult(await examExercises(exam), await runAttempts(runs[0].id));
-        result.set(exam.id, `Last result: ${r.points} of ${r.max} points${r.open > 0 ? ', some still open' : ''}`);
-      } else result.set(exam.id, 'Not taken yet');
+        result.set(exam.id, {
+          detail: `Last taken ${formatWhen(runs[0].handed_in_at!)}${r.open > 0 ? ', some still open' : ''}`,
+          last: { points: r.points, max: r.max, open: r.open },
+        });
+      } else result.set(exam.id, { detail: 'Not taken yet' });
     }
     return result;
   }, [exams]);
@@ -446,8 +482,9 @@ function ExamsTab({ courseId }: { courseId: string }) {
                 <span className="row-detail">
                   {exam.exercise_ids.length} questions · {exam.duration_minutes} minutes · {exam.total_points} points
                 </span>
-                <span className="row-detail">{state?.get(exam.id) ?? ''}</span>
+                <span className="row-detail">{state?.get(exam.id)?.detail ?? ''}</span>
               </Link>
+              <ExamMargin last={state?.get(exam.id)?.last} />
             </li>
           ))}
         </ul>

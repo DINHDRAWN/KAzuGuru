@@ -4,7 +4,7 @@ import { getCourse, listCourses } from './courses.ts';
 import { listTopics } from './topics.ts';
 import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
 import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
-import { getAttempt, getExercise, getPhoto, getSet, listSets, openSets, practiceExercises } from './exercises.ts';
+import { getAttempt, getExercise, getPhoto, getSet, listSets, openSets, practiceExercises, roundResults } from './exercises.ts';
 import { examExercises, getExam, getRun, listExams, listRuns, runAttempts, runResults } from './exams.ts';
 import { dueExercises, topicStats, weakestTopics } from './repetition.ts';
 import type { MessageSource } from '@kazuguru/shared';
@@ -106,6 +106,11 @@ export function useTicked(courseId: string | undefined) {
 /** undefined while loading, null if the set does not exist (any more). */
 export function useSet(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await getSet(id)) ?? null) : null), [id]);
+}
+
+/** The end of a practice round, updated as grades arrive. */
+export function useRoundResults(order: string[], attemptIds: Record<string, string>) {
+  return useLiveQuery(() => roundResults(order, attemptIds), [order, attemptIds]);
 }
 
 /** E11: the course's practice sets with their exercises. */

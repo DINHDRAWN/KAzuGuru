@@ -4,6 +4,8 @@ import {
   gradeOnDevice,
   newId,
   normalizeName,
+  repetition,
+  topicScore,
   ValidationError,
   type Attempt,
   type AttemptAnswer,
@@ -97,6 +99,8 @@ export interface SetOverview {
   exercises: number;
   /** When one of them was last answered, or null. */
   lastPractised: string | null;
+  /** Out of 100, like a topic's score (R4); null before the first graded answer. */
+  score: number | null;
 }
 
 /** E11: every practice set of a course that has exercises, newest first. */
@@ -112,9 +116,14 @@ export async function listSets(courseId: string): Promise<SetOverview[]> {
   for (const a of attempts) if ((lastByExercise.get(a.exercise_id) ?? '') < a.created_at) lastByExercise.set(a.exercise_id, a.created_at);
   return sets
     .map((set) => {
-      const own = exercises.filter((e) => e.set_id === set.id);
-      const times = own.flatMap((e) => lastByExercise.get(e.id) ?? []);
-      return { set, exercises: own.length, lastPractised: times.length ? times.sort().at(-1)! : null };
+      const own = new Set(exercises.filter((e) => e.set_id === set.id).map((e) => e.id));
+      const times = [...own].flatMap((id) => lastByExercise.get(id) ?? []);
+      return {
+        set,
+        exercises: own.size,
+        lastPractised: times.length ? times.sort().at(-1)! : null,
+        score: topicScore(attempts.filter((a) => own.has(a.exercise_id))),
+      };
     })
     .filter((o) => o.exercises > 0)
     .sort((a, b) => b.set.created_at.localeCompare(a.set.created_at));
@@ -227,6 +236,38 @@ export async function practiceOrder(courseId: string, setId?: string | null, top
   return exercises
     .sort((a, b) => share(a) - share(b) || a.created_at.localeCompare(b.created_at))
     .map((e) => e.id);
+}
+
+export interface RoundRow {
+  exercise: Exercise;
+  /** Its place in the round, from 1. */
+  n: number;
+  /** Its points; null while the answer waits for its grade. */
+  points: number | null;
+  max: number;
+  /** R2: the day it is due again. */
+  due: string | null;
+}
+
+/** The end of a practice round: the answered exercises in their order, their points and when they come back. */
+export async function roundResults(order: string[], attemptIds: Record<string, string>): Promise<RoundRow[]> {
+  const answered = order.flatMap((id, i) => (attemptIds[id] ? [{ id, n: i + 1 }] : []));
+  const exercises = await db.exercises.bulkGet(answered.map((a) => a.id));
+  const attempts = await db.attempts.bulkGet(answered.map((a) => attemptIds[a.id]!));
+  const history = (
+    await db.attempts
+      .where('exercise_id')
+      .anyOf(answered.map((a) => a.id))
+      .toArray()
+  ).filter((a) => a.deleted_at === null);
+  const examDates = new Map((await db.courses.toArray()).map((c) => [c.id, c.exam_date]));
+  return answered.flatMap(({ n }, i) => {
+    const exercise = exercises[i];
+    const attempt = attempts[i];
+    if (!exercise || exercise.deleted_at !== null || !attempt) return [];
+    const own = history.filter((a) => a.exercise_id === exercise.id);
+    return [{ exercise, n, points: countingScore(attempt), max: attempt.max_points, due: repetition(own, examDates.get(exercise.course_id) ?? null).due }];
+  });
 }
 
 /**

@@ -47,6 +47,24 @@ a {
   cursor: pointer;
 }
 
+/*
+ * Taps show at once (DESIGN.md, Patterns): a light layer over whatever the item's colour is, so it
+ * works on main buttons, rows, chips and tabs alike and never moves the layout. A quick second tap,
+ * as on − and +, does not zoom the page; :where() lets a class such as the Ask handle set its own.
+ * The pressed layer is stronger than a class's `background`, which would otherwise remove it.
+ */
+:where(button, a[href], summary, label, [role='button']) {
+  touch-action: manipulation;
+}
+
+button:not(:disabled):active,
+a[href]:active,
+summary:active,
+label:has(input:not(:disabled)):active,
+[role='button']:active {
+  background-image: linear-gradient(var(--pressed), var(--pressed));
+}
+
 :focus-visible {
   outline: 3px solid var(--primary-text);
   outline-offset: 2px;
@@ -2830,4 +2848,11 @@ button.icon-button {
 
 .flashcard-note {
   text-align: center;
+}
+
+/* A row that is a button, such as an answer at the end of a practice round. */
+button.row-link {
+  border: 0;
+  background-color: transparent;
+  text-align: left;
 }

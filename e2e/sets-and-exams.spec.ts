@@ -51,6 +51,9 @@ test('exercise sets are listed, practised again at any time, renamed and deleted
   await expect(setRows(page).nth(1)).toContainText('Exercises 1');
   await expect(setRows(page).nth(1)).toContainText('2 exercises · Whole course');
   await expect(setRows(page).nth(1)).toContainText(/Last practised today, \d\d:\d\d/);
+  // Scored like a topic, in the margin: the one answer was right.
+  await expect(setRows(page).nth(1)).toContainText('100 out of 100');
+  await expect(setRows(page).first()).toContainText('no score yet');
 
   // Rename; an empty title is refused.
   await setRows(page).nth(1).getByRole('link').click();

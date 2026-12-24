@@ -26,6 +26,7 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 | `page` | `#FFFFFF` | Background of an uploaded page shown as text |
 | `page-ink` | `#131B2E` | Text on `page` and on `highlight` |
 | `scrim` | `rgb(5 8 16 / 0.72)` | Darkens the screen behind a sheet such as "Hand in now?" |
+| `pressed` | `rgb(255 255 255 / 0.08)` | Laid over a button, row, chip or tab while it is pressed |
 
 - Define every colour once as a CSS variable with these names and never write a colour value in a component. A light theme may follow later.
 - Set `color-scheme: dark`, so date pickers, lists and scroll bars are dark too. Ignore the light or dark setting of the device.
@@ -51,6 +52,7 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 
 ## Patterns
 
+- Every button, link, row, chip and tab shows `pressed` over its colour from the moment it is touched, so a tap is seen at once. It never changes the size or place of anything.
 - Deleting a topic shows "Topic 2 deleted" with Undo above the main button for 10 seconds.
 - "Hand in" sits at the top of a mock exam, away from "Next question", and always opens the question "Hand in now?". "Keep working" is the main button there.
 - A graded number looks like a graded multiple choice answer: the points at the top right, the correct result in blue, a wrong one in `correction`, each with a label. Graded code looks like a graded text answer.
