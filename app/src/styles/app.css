@@ -1543,24 +1543,22 @@ label:has(input:not(:disabled)):active,
   gap: 8px;
 }
 
-/* ---------- Ask bar and Ask panel (A9, screens 17 and 42) ---------- */
+/* ---------- Ask bar and Ask panel (A9, screens 42 and 47) ---------- */
 
+/* Round on raised like the bottom bar, 60 px high, with a round send button (screen 47). */
 .ask-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 6px 0 14px;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 7px 0 20px;
   border: 1px solid var(--control-border);
-  border-radius: var(--radius);
-  background: var(--background);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: var(--bar-shadow);
   color: var(--muted);
   font-weight: 500;
   text-decoration: none;
-}
-
-.ask-bar > svg {
-  color: var(--primary-text);
 }
 
 .ask-bar-text {
@@ -1569,10 +1567,10 @@ label:has(input:not(:disabled)):active,
 
 .ask-bar-send {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
   display: flex;
@@ -1581,10 +1579,15 @@ label:has(input:not(:disabled)):active,
   padding: 0;
 }
 
+/* The field inside the Ask panel has the same shape; it lies in the panel, so it casts no shadow. */
+.ask-panel-form .ask-bar {
+  box-shadow: none;
+}
+
 /* Focused, the field gets the 2 px selected border of screen 42 instead of a separate ring. */
 .ask-bar-input:focus-within {
   border: 2px solid var(--selected-border);
-  padding-left: 13px;
+  padding: 0 6px 0 19px;
 }
 
 .ask-bar-field {
@@ -1603,12 +1606,13 @@ label:has(input:not(:disabled)):active,
 }
 
 /*
- * On the course screen the Ask bar floats at the bottom, without the band and line of screen 17.
- * The course scrolls under it and fades into the page colour just above it; beside and below the
- * bar the footer is the page colour itself, so no edge shows.
+ * On the course screen the Ask bar floats at the bottom like the bottom bar, without the band and
+ * line of screen 17. The course scrolls under it and fades into the page colour just above it;
+ * beside and below the bar the footer is the page colour itself, so no edge shows.
  */
 .screen-footer:has(> .ask-bar) {
   padding-top: 24px;
+  padding-bottom: var(--bar-bottom);
   background: linear-gradient(transparent, var(--background) 24px);
 }
 

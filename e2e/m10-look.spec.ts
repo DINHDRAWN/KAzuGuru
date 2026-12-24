@@ -105,3 +105,25 @@ test('the bottom bar floats and stays while the page changes, its highlight glid
   await expect(highlight).toHaveCSS('transition-duration', '0s');
   await expect(page.locator('.tab-page')).toHaveCSS('animation-name', 'none');
 });
+
+test('the Ask bar is round on raised, on the course screen and inside the Ask panel', async ({ page }) => {
+  await addCourse(page, 'Ethics', '2027-02-02');
+  await page.getByRole('button', { name: 'Add material' }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ethics notes') });
+  await page.getByRole('button', { name: 'Add to course' }).click();
+
+  const raised = await colour(page, 'var(--raised)');
+  const bar = page.getByRole('link', { name: 'Ask about this course' });
+  await expect(bar).toHaveCSS('border-radius', '999px');
+  await expect(bar).toHaveCSS('background-color', raised);
+  expect((await bar.boundingBox())!.height).toBe(60);
+  const send = bar.locator('.ask-bar-send');
+  await expect(send).toHaveCSS('border-radius', '999px');
+  expect((await send.boundingBox())!.width).toBe(44);
+
+  await bar.click();
+  const field = page.getByRole('dialog', { name: 'Ask' }).locator('.ask-bar-input');
+  await expect(field).toHaveCSS('border-radius', '999px');
+  await expect(field).toHaveCSS('background-color', raised);
+  await expect(field.getByRole('button', { name: 'Send question' })).toHaveCSS('border-radius', '999px');
+});
