@@ -336,12 +336,13 @@ const EXAM_FIELDS = ['created_at', 'course_id', 'set_id', 'title', 'duration_min
 
 /** M1: the mock exam of a finished or stopped set, with the questions it has. */
 export async function finishExam(db: Db | Tx, setId: string): Promise<void> {
-  const r = await db.query<{ user_id: string; course_id: string; kind: string; duration_minutes: number | null }>(
-    'select user_id, course_id, kind, duration_minutes from exercise_sets where id = $1',
+  const r = await db.query<{ user_id: string; course_id: string; kind: string; duration_minutes: number | null; deleted_at: string | null }>(
+    'select user_id, course_id, kind, duration_minutes, deleted_at from exercise_sets where id = $1',
     [setId],
   );
   const set = r.rows[0];
-  if (!set || set.kind !== 'exam') return;
+  // A deleted mock exam is not made again (M6).
+  if (!set || set.kind !== 'exam' || set.deleted_at !== null) return;
   const exercises = await db.query<{ id: string; points: number }>(
     'select id, points from exercises where set_id = $1 and deleted_at is null order by created_at, id',
     [setId],
@@ -359,7 +360,10 @@ export async function finishExam(db: Db | Tx, setId: string): Promise<void> {
       `insert into exams (id, user_id, course_id, set_id, title, duration_minutes, total_points, exercise_ids, created_at, updated_at, field_times)
        values ($1, $2, $3, $1, $4, $5, $6, $7, $8, $8, $9)
        on conflict (id) do update set exercise_ids = excluded.exercise_ids, total_points = excluded.total_points,
-         updated_at = excluded.updated_at, field_times = excluded.field_times, seq = nextval('change_seq')`,
+         updated_at = excluded.updated_at, seq = nextval('change_seq'),
+         -- Only these two change: a new title or a deletion from a device keeps its own time (M6).
+         field_times = exams.field_times || jsonb_build_object('exercise_ids', excluded.field_times->'exercise_ids',
+           'total_points', excluded.field_times->'total_points')`,
       [
         setId,
         set.user_id,
@@ -381,6 +385,9 @@ async function saveExercises(ctx: WorkContext, set: SetRow, exercises: CheckedFi
   if (exercises.length === 0) return;
   await transaction(ctx.db, async (tx) => {
     await lockChanges(tx);
+    // Deleted while the AI was writing (E11, M6): its exercises are not kept.
+    const gone = await tx.query('select 1 from exercise_sets where id = $1 and deleted_at is not null', [set.id]);
+    if (gone.rowCount) return;
     for (const e of exercises) {
       const now = new Date().toISOString();
       const pageIds = e.source_refs.map((ref) => pages.find((p) => p.ref === ref)!.id);

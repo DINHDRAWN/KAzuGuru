@@ -1,6 +1,11 @@
 import {
+  checkName,
+  examResult,
   gradeOnDevice,
   newId,
+  normalizeName,
+  ValidationError,
+  type ExamResult,
   type Attempt,
   type AttemptAnswer,
   type Exam,
@@ -8,7 +13,8 @@ import {
   type ExamRun,
   type Exercise,
 } from '@kazuguru/shared';
-import { changeTime, db, recordChange, stamps } from './db.ts';
+import { change, changeTime, db, recordChange, stamps } from './db.ts';
+import { hideExercises } from './exercises.ts';
 
 /**
  * Mock exams (M1–M5). A sitting is written into the local database after every change, so
@@ -164,4 +170,47 @@ export function answered(answer: AttemptAnswer | undefined): boolean {
 export async function takenExamIds(courseId: string): Promise<Set<string>> {
   const runs = await db.exam_runs.where('course_id').equals(courseId).filter((r) => r.handed_in_at !== null && r.deleted_at === null).toArray();
   return new Set(runs.map((r) => r.exam_id));
+}
+
+/** M6: a new title for a mock exam. */
+export async function renameExam(id: string, raw: string): Promise<void> {
+  const error = checkName(raw, 'mock exam');
+  if (error) throw new ValidationError(error);
+  await change<Exam>('exams', id, { title: normalizeName(raw) });
+}
+
+/**
+ * M6: a mock exam is deleted with its questions and sittings, after the user has been asked. The
+ * answers stay as attempts (rule 2), but nothing shows or counts them any more: not practice,
+ * repetition, nor the topic scores. The server deletes the rest on every other device.
+ */
+export async function deleteExam(id: string): Promise<void> {
+  await db.transaction('rw', [db.exams, db.exercise_sets, db.exercises, db.exam_runs, db.outbox], async () => {
+    const { now, stamp } = changeTime();
+    await change<Exam>('exams', id, { deleted_at: now });
+    const gone = (r: { deleted_at: string | null; updated_at: string; field_times: Record<string, string> }) => {
+      if (r.deleted_at !== null) return;
+      r.deleted_at = now;
+      r.updated_at = now;
+      r.field_times = { ...r.field_times, deleted_at: stamp };
+    };
+    // A mock exam has the id of its set.
+    await db.exercise_sets.where('id').equals(id).modify(gone);
+    await db.exam_runs.where('exam_id').equals(id).modify(gone);
+    await hideExercises(id, now, stamp);
+  });
+}
+
+export interface RunResult {
+  run: ExamRun;
+  result: ExamResult;
+}
+
+/** M7: every sitting that was handed in, newest first, with its points. */
+export async function runResults(exam: Exam): Promise<RunResult[]> {
+  const exercises = await examExercises(exam);
+  const runs = (await listRuns(exam.id)).filter((r) => r.handed_in_at !== null);
+  const results: RunResult[] = [];
+  for (const run of runs) results.push({ run, result: examResult(exercises, await runAttempts(run.id)) });
+  return results;
 }

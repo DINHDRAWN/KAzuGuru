@@ -85,3 +85,16 @@ function todayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/**
+ * E11: when the user taps to practise a set again: a round that was left halfway continues;
+ * otherwise a new one starts. Returns where to go.
+ */
+export function practiseSet(courseId: string, setId: string): string {
+  const key = sessionKey(courseId, setId);
+  const session = loadSession(key);
+  const next = session ? session.ids.findIndex((id) => !session.attempts[id]) : -1;
+  if (session && next > 0) return `/courses/${courseId}/practice?set=${setId}&n=${next + 1}`;
+  endSession(key);
+  return `/courses/${courseId}/practice?set=${setId}`;
+}

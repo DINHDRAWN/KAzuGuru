@@ -193,6 +193,8 @@ export interface ExerciseSet extends SyncedRecord {
   topic_ids: string[];
   /** The ticked files; the AI reads only these (E1, rule 3). */
   material_ids: string[];
+  /** E11: the name in the course's list of sets, which the user can change ("Exercises 3"); null for a mock exam's set. */
+  title?: string | null;
   /** Empty: any type. */
   types: ExerciseType[];
   difficulty: Difficulty;

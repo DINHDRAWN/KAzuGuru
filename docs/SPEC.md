@@ -102,6 +102,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | E8 | Removed on 17 December 2026 at the user's request (it was: override any grade by hand) |
 | E9 | Show how many exercises are ready while a set or a mock exam is being created; the server keeps working when the app is closed; “Stop” keeps the exercises that are finished |
 | E10 | If creation fails, keep the finished exercises, say why it failed, and offer to create only the missing ones |
+| E11 | List every exercise set of a course with its title; practise any set again at any time; rename a set, and delete it with its exercises after a warning |
 
 ### Mock exams
 
@@ -112,6 +113,8 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | M3 | Run a timer that shows only the time left and stays correct when the app is closed and reopened |
 | M4 | Hide solutions until the exam is handed in, then show the result by topic |
 | M5 | Ask before handing in, and name the questions that are still open or marked for review |
+| M6 | Rename a mock exam, and delete it after a warning; its questions and results go with it, also from the topic scores and repetition |
+| M7 | Show all results of a mock exam, each with when it was taken, the time used and the points |
 
 ### Repetition
 
@@ -200,7 +203,7 @@ The app is designed for the phone first and shows no courses until the user adds
 | New course | Name, optional exam date, language of the exercises | Add course |
 | Topics | The user's own topic list | Add topic |
 | Add material | Files, their type and the topics they cover | Add to course |
-| Course | Practise and Create, topics with scores, material, mock exams, download; the Ask bar at the bottom | Practise |
+| Course | Practise and Create, topics with scores, material, exercise sets, mock exams, download; the Ask bar at the bottom | Practise |
 | Create | Exercises or mock exam, topics, files, types, difficulty, number or minutes; then the progress, or what is missing after a failure | Create |
 | Source page | The original page | Ask about this page |
 | Ask | A panel over the course, opened from its Ask bar: file selection by name only, ideas to start, conversation with numbered sources and quotes, summary cards, saved answers and summaries | Send question |
@@ -258,7 +261,7 @@ Seventeen tables hold everything. All except accounts, devices, jobs and ai_usag
 | pages | One page of a file | material_id, page_number, text, image_path |
 | topics | One topic in a course | course_id, name, position |
 | page_topics | Which page covers which topic | page_id, topic_id |
-| exercise_sets | A request for exercises or a mock exam, and its progress | course_id, kind (practice or exam), duration_minutes, total_points, topic_ids, material_ids, types, difficulty, count, from_message_id, from_summary_id, status, written, checked, ready, error |
+| exercise_sets | A request for exercises or a mock exam, and its progress | course_id, kind (practice or exam), title, duration_minutes, total_points, topic_ids, material_ids, types, difficulty, count, from_message_id, from_summary_id, status, written, checked, ready, error |
 | exercises | One exercise with its solution | course_id, set_id, topic_id, type, difficulty, prompt, options, solution, rubric, points, source_page_ids, status |
 | exams | One mock exam | course_id, set_id, title, duration_minutes, total_points, exercise_ids |
 | exam_runs | One sitting of a mock exam | exam_id, started_at, draft_answers (answers and questions marked for review), handed_in_at |

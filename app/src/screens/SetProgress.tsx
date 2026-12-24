@@ -3,7 +3,8 @@ import type { ExerciseSet } from '@kazuguru/shared';
 import { AlertIcon, CheckIcon } from '../components/Icons.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
-import { retrySet, stopSet } from '../db/exercises.ts';
+import { retrySet, setTitle, stopSet } from '../db/exercises.ts';
+import { practiseSet } from '../lib/practiceSession.ts';
 import { useCourse, useExam, useSet, useTopics } from '../db/hooks.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -25,10 +26,12 @@ export function SetProgress() {
   if (course === null || set === null) return <CourseNotFound />;
 
   const topicNames = set.topic_ids.flatMap((id) => topics.find((t) => t.id === id)?.name ?? []);
-  const subtitle = [course.name, ...topicNames].join(', ');
+  const place = [course.name, ...topicNames].join(', ');
+  // E11: a practice set is listed under its title, so it shows it here too.
+  const subtitle = set.kind === 'practice' ? `${setTitle(set)} · ${place}` : place;
   const missing = set.count - set.ready;
   const back = `/courses/${course.id}`;
-  const practise = `/courses/${course.id}/practice?set=${set.id}`;
+  const practise = () => navigate(practiseSet(course.id, set.id));
   const files = set.material_ids.length;
   const isExam = set.kind === 'exam';
   const unit = (n: number) => (isExam ? (n === 1 ? 'question' : 'questions') : n === 1 ? 'exercise' : 'exercises');
@@ -49,6 +52,13 @@ export function SetProgress() {
     <SubScreen
       title={title}
       back={{ to: back, label: 'Back to the course' }}
+      action={
+        set.kind === 'practice' ? (
+          <Link to={`/courses/${course.id}/sets/${set.id}/edit`} className="header-action" aria-label={`Edit ${setTitle(set)}`}>
+            Edit
+          </Link>
+        ) : undefined
+      }
       footer={
         working(set) ? (
           <div className="footer-row">
@@ -132,9 +142,9 @@ export function SetProgress() {
               Create the missing {missing}
             </button>
             {set.ready > 0 && !isExam && (
-              <Link to={practise} className="btn btn-secondary">
+              <button type="button" className="btn btn-secondary" onClick={practise}>
                 Practise the {set.ready}
-              </Link>
+              </button>
             )}
             {isExam && exam && (
               <Link to={`/courses/${course.id}/exams/${exam.id}`} className="btn btn-secondary">
@@ -153,7 +163,7 @@ export function SetProgress() {
               Start the exam
             </button>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={() => navigate(practise)}>
+            <button type="button" className="btn btn-primary" onClick={practise}>
               {set.count === 1 ? 'Practise it' : `Practise the ${set.count}`}
             </button>
           )}

@@ -5,6 +5,7 @@ import type { AppliedChange, Session } from '../sync/sync.ts';
 import { serverStamps, serverUpdate } from '../sync/server-write.ts';
 import { queueJob } from './process.ts';
 import { finishExam } from '../exercises/create.ts';
+import { nextSetTitle, removeSet } from '../exercises/remove.ts';
 import { removeMaterialFiles } from './storage.ts';
 import { summaryChanged } from '../summaries/write.ts';
 
@@ -30,6 +31,8 @@ export async function afterPush(ctx: HookContext, session: Session, applied: App
       work = true;
     }
     if (change.table === 'exercise_sets') work = (await setChanged(ctx, session, change)) || work;
+    // M6: a deleted mock exam takes its questions and sittings with it.
+    if (change.table === 'exams' && change.values.deleted_at) await removeSet(ctx.db, session.userId, change.id);
     if (change.table === 'summaries' && change.op === 'update') {
       work = (await summaryChanged({ ...ctx, notify: () => {} }, session.userId, change.id, change.values)) || work;
     }
@@ -107,6 +110,11 @@ async function topicAdded(ctx: HookContext, session: Session, change: AppliedCha
 /** E1, E9, E10: a new set is created; Stop keeps what is finished; "create the missing" continues. */
 async function setChanged(ctx: HookContext, session: Session, change: AppliedChange): Promise<boolean> {
   if (change.op === 'create') {
+    if (change.values.kind === 'practice' && !change.values.title) {
+      // E11: a set from an app version that does not name its sets yet.
+      const title = await nextSetTitle(ctx.db, session.userId, String(change.values.course_id), change.id);
+      await serverUpdate(ctx.db, 'exercise_sets', { id: change.id }, { title });
+    }
     if (change.values.from_summary_id) {
       // S7: flashcards are made on the device, without AI; their set is complete as it is.
       const count = Number(change.values.count);
@@ -117,7 +125,12 @@ async function setChanged(ctx: HookContext, session: Session, change: AppliedCha
     return true;
   }
   const v = change.values;
-  if (v.stop_at || v.deleted_at) {
+  if (v.deleted_at) {
+    // E11: its exercises go with it, on every device; a mock exam is not finished any more.
+    await removeSet(ctx.db, session.userId, change.id);
+    return false;
+  }
+  if (v.stop_at) {
     // A job that is running notices at its next batch; one that waits is stopped now.
     const waiting = await ctx.db.query(
       `update jobs set status = 'cancelled', updated_at = now() where set_id = $1 and status in ('queued', 'waiting_for_budget', 'failed') returning id`,

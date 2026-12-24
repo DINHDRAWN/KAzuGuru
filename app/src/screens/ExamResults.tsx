@@ -1,13 +1,20 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { countingScore, examResult, weakestTopics, type Attempt, type Exercise, type TopicResult } from '@kazuguru/shared';
+import { countingScore, examResult, weakestTopics, type Attempt, type Exam, type ExamRun, type Exercise, type TopicResult } from '@kazuguru/shared';
 import { ClockIcon } from '../components/Icons.tsx';
 import { SubScreen } from '../components/Screens.tsx';
-import { useCourse, useExam, useExamExercises, useRun, useRunAttempts, useTopics } from '../db/hooks.ts';
+import { useCourse, useExam, useExamExercises, useRun, useRunAttempts, useRunResults, useTopics } from '../db/hooks.ts';
+import { formatWhen } from '../lib/dates.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
 import { AnswerShown, ChoiceResult, Criteria, NumberResult, SelfGrade, Solution, Sources } from './Practice.tsx';
 
 const pointsText = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** Whole minutes from the start to handing in, at most the exam's time. */
+function minutesUsed(run: ExamRun, exam: Exam): number {
+  if (!run.handed_in_at) return 0;
+  return Math.min(exam.duration_minutes, Math.ceil((Date.parse(run.handed_in_at) - Date.parse(run.started_at)) / 60_000));
+}
 
 /** What to say about a topic's result. */
 function topicComment(topic: TopicResult, weakest: boolean): string {
@@ -28,15 +35,16 @@ export function ExamResults() {
   const run = useRun(runId);
   const attempts = useRunAttempts(runId);
   const topics = useTopics(courseId);
+  const results = useRunResults(examId);
   const server = useServerState();
   const navigate = useNavigate();
 
-  if ([course, exam, exercises, run, attempts, topics].some((x) => x === undefined)) return null;
+  if ([course, exam, exercises, run, attempts, topics, results].some((x) => x === undefined)) return null;
   if (!course || !exam || !run) return <CourseNotFound />;
 
   const result = examResult(exercises!, attempts!);
   const weak = weakestTopics(result);
-  const used = run.handed_in_at ? Math.min(exam.duration_minutes, Math.ceil((Date.parse(run.handed_in_at) - Date.parse(run.started_at)) / 60_000)) : 0;
+  const used = minutesUsed(run, exam);
   const base = `/courses/${course.id}/exams/${exam.id}/runs/${run.id}`;
   const name = (id: string | null) => (id ? (topics!.find((t) => t.id === id)?.name ?? 'Topic') : 'Whole course');
   const lowest = [...result.byTopic].sort((a, b) => a.points / Math.max(1, a.max - a.open) - b.points / Math.max(1, b.max - b.open))[0];
@@ -117,6 +125,42 @@ export function ExamResults() {
           })}
         </ul>
       </section>
+
+      {results!.length > 1 && (
+        <section className="section" aria-labelledby="all-results">
+          <h2 id="all-results" className="section-title">
+            All results
+          </h2>
+          <ul className="card plain-list" aria-labelledby="all-results">
+            {results!.map(({ run: other, result: r }) => {
+              const when = (
+                <>
+                  <span className="row-title-small">{formatWhen(other.handed_in_at!)}</span>
+                  <span className="row-detail">
+                    {other.id === run.id ? 'This result · ' : ''}
+                    {minutesUsed(other, exam)} of {exam.duration_minutes} minutes{r.open > 0 ? ' · some still open' : ''}
+                  </span>
+                </>
+              );
+              return (
+                <li key={other.id} className="row" aria-current={other.id === run.id ? 'true' : undefined}>
+                  {other.id === run.id ? (
+                    <div className="row-main">{when}</div>
+                  ) : (
+                    <Link to={`/courses/${course.id}/exams/${exam.id}/runs/${other.id}/results`} className="row-link row-main" replace>
+                      {when}
+                    </Link>
+                  )}
+                  {/* DESIGN: a total is in ink; only a total of 0 uses the correction colour. */}
+                  <span className={r.points === 0 && r.open === 0 ? 'row-margin row-margin-low' : 'row-margin'}>
+                    {pointsText(r.points)}/{pointsText(r.max)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </SubScreen>
   );
 }

@@ -1143,8 +1143,11 @@ a {
   display: flex;
 }
 
+/* Four tabs (E11): each as wide as its label, the rest shared, so "Mock exams" fits on a small phone. */
 .tab {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  padding: 0 4px;
+  white-space: nowrap;
   min-height: 44px;
   border: 0;
   border-bottom: 3px solid var(--line);

@@ -6,13 +6,14 @@ import { AskBar } from './Ask.tsx';
 import { LATER, LaterNote, useLaterNote } from '../components/Later.tsx';
 import { SubScreen } from '../components/Screens.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { useCourse, useDue, useExams, useMaterials, useOpenSets, usePracticeExercises, useTopicStats, useTopics, useUploads } from '../db/hooks.ts';
+import { useCourse, useDue, useExams, useMaterials, useOpenSets, usePracticeExercises, useSets, useTopicStats, useTopics, useUploads } from '../db/hooks.ts';
+import { setTitle } from '../db/exercises.ts';
 import { examExercises, listRuns, runAttempts } from '../db/exams.ts';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DownloadRow } from './Download.tsx';
 import { endSession, unfinishedSession } from '../lib/practiceSession.ts';
 import { approveMaterial, deleteMaterial, retryMaterial } from '../db/materials.ts';
-import { formatDate } from '../lib/dates.ts';
+import { formatDate, formatWhen } from '../lib/dates.ts';
 import { statusLine } from '../lib/materialStatus.ts';
 import { useServerState } from '../sync/hooks.ts';
 import { CourseNotFound } from './CourseNotFound.tsx';
@@ -130,12 +131,12 @@ function FirstSteps({ course, topics }: { course: CourseRecord; topics: Topic[] 
   );
 }
 
-type Tab = 'topics' | 'material' | 'exams';
+type Tab = 'topics' | 'material' | 'sets' | 'exams';
 
 /** Screen 17: practise, create, ask, download, and the tabs. Later features explain themselves. */
 function InUse({ course, topics, materials }: { course: CourseRecord; topics: Topic[]; materials: Material[] }) {
   const [params, setParams] = useSearchParams();
-  const tab = (['topics', 'material', 'exams'].includes(params.get('tab') ?? '') ? params.get('tab') : 'topics') as Tab;
+  const tab = (['topics', 'material', 'sets', 'exams'].includes(params.get('tab') ?? '') ? params.get('tab') : 'topics') as Tab;
   const [note, showNote] = useLaterNote();
   const navigate = useNavigate();
   const exercises = usePracticeExercises(course.id);
@@ -147,6 +148,8 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
   const tabs: [Tab, string][] = [
     ['topics', 'Topics'],
     ['material', 'Material'],
+    // E11: every set of exercises, to practise again at any time.
+    ['sets', 'Exercises'],
     ['exams', 'Mock exams'],
   ];
 
@@ -283,6 +286,8 @@ function InUse({ course, topics, materials }: { course: CourseRecord; topics: To
 
       {tab === 'material' && <MaterialTab course={course} topics={topics} materials={materials} />}
 
+      {tab === 'sets' && <SetsTab course={course} topics={topics} />}
+
       {tab === 'exams' && <ExamsTab courseId={course.id} />}
     </>
   );
@@ -370,6 +375,41 @@ function MaterialTab({ course, topics, materials }: { course: CourseRecord; topi
           Delete
         </button>
       </Sheet>
+    </div>
+  );
+}
+
+/** E11: the sets of exercises of a course, newest first; each can be practised again at any time. */
+function SetsTab({ course, topics }: { course: CourseRecord; topics: Topic[] }) {
+  const sets = useSets(course.id);
+  if (!sets) return null;
+  const topicText = (ids: string[]) =>
+    ids.length === 0 ? 'Whole course' : ids.flatMap((id) => topics.find((t) => t.id === id)?.name ?? []).join(', ') || 'Whole course';
+  return (
+    <div className="section">
+      {sets.length === 0 ? (
+        <div className="empty-card">The exercises you create appear here, to practise again at any time.</div>
+      ) : (
+        <ul className="card plain-list" aria-label="Exercise sets">
+          {sets.map(({ set, exercises, lastPractised }) => {
+            const unit = set.from_summary_id ? (exercises === 1 ? 'card' : 'cards') : exercises === 1 ? 'exercise' : 'exercises';
+            return (
+              <li key={set.id} className="row">
+                <Link to={`/courses/${course.id}/sets/${set.id}`} className="row-link row-main">
+                  <span className="row-title-small">{setTitle(set)}</span>
+                  <span className="row-detail">
+                    {exercises} {unit} · {topicText(set.topic_ids)}
+                  </span>
+                  <span className="row-detail">{lastPractised ? `Last practised ${formatWhen(lastPractised)}` : 'Not practised yet'}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Link to={`/courses/${course.id}/create`} className="btn btn-secondary">
+        Create exercises
+      </Link>
     </div>
   );
 }

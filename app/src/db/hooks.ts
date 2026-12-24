@@ -4,8 +4,8 @@ import { getCourse, listCourses } from './courses.ts';
 import { listTopics } from './topics.ts';
 import { currentBudget, getMaterial, getPage, listMaterials } from './materials.ts';
 import { getMessage, getTicked, listConversation, listSaved, shownSources } from './messages.ts';
-import { getAttempt, getExercise, getPhoto, getSet, openSets, practiceExercises } from './exercises.ts';
-import { examExercises, getExam, getRun, listExams, listRuns, runAttempts } from './exams.ts';
+import { getAttempt, getExercise, getPhoto, getSet, listSets, openSets, practiceExercises } from './exercises.ts';
+import { examExercises, getExam, getRun, listExams, listRuns, runAttempts, runResults } from './exams.ts';
 import { dueExercises, topicStats, weakestTopics } from './repetition.ts';
 import type { MessageSource } from '@kazuguru/shared';
 import { getSummary, listConversationSummaries, listSavedSummaries, missingPages } from './summaries.ts';
@@ -108,6 +108,11 @@ export function useSet(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await getSet(id)) ?? null) : null), [id]);
 }
 
+/** E11: the course's practice sets with their exercises. */
+export function useSets(courseId: string | undefined) {
+  return useLiveQuery(async () => (courseId ? listSets(courseId) : []), [courseId]);
+}
+
 export function useOpenSets(courseId: string | undefined) {
   return useLiveQuery(async () => (courseId ? openSets(courseId) : []), [courseId]);
 }
@@ -150,6 +155,14 @@ export function useExams(courseId: string | undefined) {
 /** undefined while loading, null if the exam does not exist (any more). */
 export function useExam(id: string | undefined) {
   return useLiveQuery(async () => (id ? ((await getExam(id)) ?? null) : null), [id]);
+}
+
+/** M7: every handed-in sitting of an exam with its points, newest first. */
+export function useRunResults(examId: string | undefined) {
+  return useLiveQuery(async () => {
+    const exam = examId ? await getExam(examId) : undefined;
+    return exam ? runResults(exam) : [];
+  }, [examId]);
 }
 
 export function useRuns(examId: string | undefined) {

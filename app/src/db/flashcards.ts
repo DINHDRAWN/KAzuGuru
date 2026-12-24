@@ -1,4 +1,4 @@
-import { newId, type Exercise, type ExerciseSet, type FlashcardSolution, type Summary } from '@kazuguru/shared';
+import { NAME_MAX_LENGTH, newId, type Exercise, type ExerciseSet, type FlashcardSolution, type Summary } from '@kazuguru/shared';
 import { changeTime, db, recordChange, stamps } from './db.ts';
 import { shownSources } from './messages.ts';
 import { sameTerm } from '../lib/terms.ts';
@@ -8,6 +8,11 @@ import { sameTerm } from '../lib/terms.ts';
  * the server, so they also work offline. They form a set with from_summary_id, and are practised
  * and repeated like every other exercise (R2).
  */
+
+/** E11: "Flashcards: <summary>", short enough for a name. */
+export function flashcardTitle(summaryTitle: string): string {
+  return `Flashcards: ${summaryTitle}`.slice(0, NAME_MAX_LENGTH).trim();
+}
 
 /** The flashcard set of a summary, if it has one. */
 export async function flashcardSet(summaryId: string): Promise<ExerciseSet | undefined> {
@@ -50,6 +55,8 @@ export async function makeFlashcards(summary: Summary): Promise<string> {
         count: Math.max(1, cards.length),
         from_message_id: null,
         from_summary_id: summary.id,
+        // E11: named after its summary in the course's list of sets.
+        title: flashcardTitle(summary.title),
       };
       await db.exercise_sets.add({
         id: setId,

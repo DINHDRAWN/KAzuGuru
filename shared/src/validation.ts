@@ -11,7 +11,7 @@ export function normalizeName(raw: string): string {
 }
 
 /** Returns an error message for the user, or null if the name is fine. */
-export function checkName(raw: string, what: 'course' | 'topic'): string | null {
+export function checkName(raw: string, what: 'course' | 'topic' | 'mock exam' | 'set'): string | null {
   const name = normalizeName(raw);
   if (name.length === 0) return `Enter a name for the ${what}.`;
   if (name.length > NAME_MAX_LENGTH) return `Use at most ${NAME_MAX_LENGTH} characters.`;

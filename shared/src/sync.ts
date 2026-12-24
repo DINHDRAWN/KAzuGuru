@@ -95,8 +95,9 @@ export const CHANGEABLE_LATER: Partial<Record<SyncedTable, string[]>> = {
   // A question and its answer stay as they were asked and checked; only saving and deleting change.
   messages: ['saved', 'deleted_at'],
   // E9, E10: stop creating, or create the missing ones.
-  exercise_sets: ['stop_at', 'retry_at', 'deleted_at'],
-  // E7: report as wrong.
+  exercise_sets: ['title', 'stop_at', 'retry_at', 'deleted_at'],
+  // E11, M6: a set or a mock exam is renamed or deleted; its exercises go with it (the server does that).
+  exams: ['title', 'deleted_at'],
   exercises: ['status'],
   // An answer stays as given (SPEC, Data model); only its score can be added or changed (E8).
   attempts: ['self_score', 'override_score', 'grading_status'],

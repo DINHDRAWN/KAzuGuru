@@ -55,10 +55,10 @@ export const STAMPED_FIELDS = {
   pages: [],
   ai_budgets: ['limit_eur'],
   messages: ['created_at', 'course_id', 'conversation_id', 'role', 'text', 'material_ids', 'page_id', 'saved', 'deleted_at'],
-  exercise_sets: ['created_at', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at', 'retry_at', 'deleted_at'],
+  exercise_sets: ['created_at', 'course_id', 'kind', 'title', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at', 'retry_at', 'deleted_at'],
   exercises: ['status'],
   attempts: ['created_at', 'exercise_id', 'course_id', 'exam_run_id', 'answer', 'has_photo', 'self_score', 'override_score', 'grading_status', 'max_points'],
-  exams: [],
+  exams: ['title', 'deleted_at'],
   exam_runs: ['created_at', 'exam_id', 'course_id', 'started_at', 'draft_answers', 'handed_in_at'],
   summaries: ['saved', 'stop_at', 'retry_at', 'deleted_at'],
 } as const satisfies Record<SyncedTable, readonly string[]>;
@@ -192,7 +192,7 @@ export async function recordChange(
  * fields shown at once on this device but set by the server, such as "stopped".
  */
 export async function change<T extends { field_times: Record<string, string> }>(
-  table: Extract<SyncedTable, 'exercise_sets' | 'exercises' | 'attempts' | 'summaries'>,
+  table: Extract<SyncedTable, 'exercise_sets' | 'exercises' | 'attempts' | 'summaries' | 'exams'>,
   id: string,
   fields: Record<string, unknown>,
   shown: Record<string, unknown> = {},

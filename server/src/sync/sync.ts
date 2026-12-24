@@ -54,7 +54,7 @@ const COLUMNS: Record<SyncedTable, string[]> = {
     'sources', 'saved', 'created_at', 'updated_at', 'deleted_at', 'field_times', 'seq',
   ],
   exercise_sets: [
-    'id', 'user_id', 'course_id', 'kind', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at',
+    'id', 'user_id', 'course_id', 'kind', 'title', 'duration_minutes', 'total_points', 'topic_ids', 'material_ids', 'types', 'difficulty', 'count', 'from_message_id', 'from_summary_id', 'stop_at',
     'retry_at', 'status', 'files_read', 'written', 'checked', 'ready', 'error', 'created_at', 'updated_at', 'deleted_at',
     'field_times', 'seq',
   ],

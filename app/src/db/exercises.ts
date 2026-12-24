@@ -1,7 +1,9 @@
 import {
+  checkName,
   countingScore,
   gradeOnDevice,
   newId,
+  normalizeName,
   ValidationError,
   type Attempt,
   type AttemptAnswer,
@@ -41,6 +43,8 @@ export async function createSet(input: NewSet): Promise<string> {
       created_at: now,
       course_id: input.courseId,
       kind: input.exam ? ('exam' as const) : ('practice' as const),
+      // E11: a mock exam's set has no title; the exam has its own (M6).
+      ...(input.exam ? {} : { title: await nextSetTitle(input.courseId) }),
       duration_minutes: input.exam?.minutes ?? null,
       total_points: input.exam?.points ?? null,
       topic_ids: input.topicIds,
@@ -70,6 +74,82 @@ export async function createSet(input: NewSet): Promise<string> {
     await recordChange('exercise_sets', id, 'create', fields, now);
   });
   return id;
+}
+
+/** E11: "Exercises N", numbered in the order the sets of a course were made; numbers are not reused. */
+async function nextSetTitle(courseId: string): Promise<string> {
+  const made = await db.exercise_sets
+    .where('course_id')
+    .equals(courseId)
+    .filter((s) => s.kind === 'practice' && !s.from_summary_id)
+    .count();
+  return `Exercises ${made + 1}`;
+}
+
+/** E11: the name shown for a set; sets synced before titles existed get theirs from the server. */
+export function setTitle(set: ExerciseSet): string {
+  return set.title ?? (set.from_summary_id ? 'Flashcards' : 'Exercises');
+}
+
+export interface SetOverview {
+  set: ExerciseSet;
+  /** Exercises that can be practised. */
+  exercises: number;
+  /** When one of them was last answered, or null. */
+  lastPractised: string | null;
+}
+
+/** E11: every practice set of a course that has exercises, newest first. */
+export async function listSets(courseId: string): Promise<SetOverview[]> {
+  const sets = await db.exercise_sets
+    .where('course_id')
+    .equals(courseId)
+    .filter((s) => s.deleted_at === null && s.kind === 'practice')
+    .toArray();
+  const exercises = await practiceExercises(courseId);
+  const attempts = (await db.attempts.where('course_id').equals(courseId).toArray()).filter((a) => a.deleted_at === null);
+  const lastByExercise = new Map<string, string>();
+  for (const a of attempts) if ((lastByExercise.get(a.exercise_id) ?? '') < a.created_at) lastByExercise.set(a.exercise_id, a.created_at);
+  return sets
+    .map((set) => {
+      const own = exercises.filter((e) => e.set_id === set.id);
+      const times = own.flatMap((e) => lastByExercise.get(e.id) ?? []);
+      return { set, exercises: own.length, lastPractised: times.length ? times.sort().at(-1)! : null };
+    })
+    .filter((o) => o.exercises > 0)
+    .sort((a, b) => b.set.created_at.localeCompare(a.set.created_at));
+}
+
+/** E11: a new name for a set. */
+export async function renameSet(id: string, raw: string): Promise<void> {
+  const error = checkName(raw, 'set');
+  if (error) throw new ValidationError(error);
+  await change<ExerciseSet>('exercise_sets', id, { title: normalizeName(raw) });
+}
+
+/**
+ * E11: a set is deleted with its exercises. Their attempts stay (rule 2), but nothing shows or
+ * counts them any more. The server deletes the exercises on every other device.
+ */
+export async function deleteSet(id: string): Promise<void> {
+  await db.transaction('rw', [db.exercise_sets, db.exercises, db.outbox], async () => {
+    const { now, stamp } = changeTime();
+    await change<ExerciseSet>('exercise_sets', id, { deleted_at: now });
+    await hideExercises(id, now, stamp);
+  });
+}
+
+/** Marks a set's exercises deleted on this device, at once; the server does the same for all devices. */
+export async function hideExercises(setId: string, now: string, stamp: string): Promise<void> {
+  await db.exercises
+    .where('set_id')
+    .equals(setId)
+    .modify((e) => {
+      if (e.deleted_at !== null) return;
+      e.deleted_at = now;
+      e.updated_at = now;
+      e.field_times = { ...e.field_times, deleted_at: stamp };
+    });
 }
 
 /** E9: Stop keeps the exercises that are finished. */
@@ -114,13 +194,15 @@ export async function practiceExercises(courseId: string, setId?: string | null,
   const exercises = setId
     ? await db.exercises.where('set_id').equals(setId).toArray()
     : await db.exercises.where('course_id').equals(courseId).toArray();
-  const examSets = new Set(
-    (await db.exercise_sets.where('course_id').equals(courseId).filter((s) => s.kind === 'exam').toArray()).map((s) => s.id),
-  );
+  const courseSets = await db.exercise_sets.where('course_id').equals(courseId).toArray();
+  const examSets = new Set(courseSets.filter((s) => s.kind === 'exam').map((s) => s.id));
+  // E11, M6: a deleted set's exercises are gone, also one the AI was still writing.
+  const deletedSets = new Set(courseSets.filter((s) => s.deleted_at !== null).map((s) => s.id));
   const taken = await takenExamIds(courseId);
   return exercises.filter(
     (e) =>
       e.deleted_at === null &&
+      !deletedSets.has(e.set_id) &&
       e.status === 'ready' &&
       (!examSets.has(e.set_id) || taken.has(e.set_id)) &&
       (!topicIds || topicIds.includes(e.topic_id ?? 'none')),

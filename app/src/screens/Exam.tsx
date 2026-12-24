@@ -33,6 +33,11 @@ export function ExamHome() {
     <SubScreen
       title={exam.title}
       back={{ to: `/courses/${course.id}?tab=exams`, label: 'Back to the course' }}
+      action={
+        <Link to={`/courses/${course.id}/exams/${exam.id}/edit`} className="header-action" aria-label={`Edit ${exam.title}`}>
+          Edit
+        </Link>
+      }
       footer={
         <button
           type="button"

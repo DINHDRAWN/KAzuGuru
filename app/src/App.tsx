@@ -13,6 +13,7 @@ import { Create } from './screens/Create.tsx';
 import { Practice } from './screens/Practice.tsx';
 import { ExamHome, ExamRun } from './screens/Exam.tsx';
 import { ExamAnswers, ExamResults } from './screens/ExamResults.tsx';
+import { EditExam, EditSet } from './screens/EditTitle.tsx';
 import { SetProgress } from './screens/SetProgress.tsx';
 import { SavedAnswer, SavedAnswers } from './screens/Saved.tsx';
 import { NewCourse } from './screens/NewCourse.tsx';
@@ -53,9 +54,11 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/materials/:materialId/pages/:pageNumber', element: <SourcePage /> },
       { path: '/courses/:courseId/create', element: <Create /> },
       { path: '/courses/:courseId/sets/:setId', element: <SetProgress /> },
+      { path: '/courses/:courseId/sets/:setId/edit', element: <EditSet /> },
       { path: '/courses/:courseId/practice', element: <Practice /> },
       { path: '/practice', element: <Practice /> },
       { path: '/courses/:courseId/exams/:examId', element: <ExamHome /> },
+      { path: '/courses/:courseId/exams/:examId/edit', element: <EditExam /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId', element: <ExamRun /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId/results', element: <ExamResults /> },
       { path: '/courses/:courseId/exams/:examId/runs/:runId/answers', element: <ExamAnswers /> },

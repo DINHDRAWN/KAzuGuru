@@ -6,6 +6,7 @@ import type { Exam, ExamRun, Exercise, ExerciseSet } from '@kazuguru/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeProvider } from './ai/fake.ts';
 import { copiesOldExam, validatePlan } from './exercises/validate.ts';
+import { finishExam } from './exercises/create.ts';
 import { changeOf, createAccount, loginDevice, pull, push, testServer, type Device, type TestServer } from '../test/helpers.ts';
 
 let server: TestServer;
@@ -217,5 +218,87 @@ describe('plans and copies', () => {
     const old = ['Explain why informed consent matters when a hospital shares patient records with researchers abroad.'];
     expect(copiesOldExam('Discuss: why informed consent matters when a hospital shares patient records abroad', old)).toBe(true);
     expect(copiesOldExam('Why does informed consent matter for sharing medical data with other countries?', old)).toBe(false);
+  });
+});
+
+describe('E11, M6: renaming and deleting sets and mock exams', () => {
+  it('renames a mock exam; making it again keeps the new title, and other fields stay as the server made them', async () => {
+    await setUp();
+    const slides = await addFile('Slides.txt', PAGES);
+    const examId = await createExam([slides]);
+    await server.worker.drain();
+
+    expect((await push(server, device, [changeOf('exams', examId, 'update', { title: 'Probeklausur' })])).body.rejected).toEqual([]);
+    // Only the title and deleting are a device's to change.
+    expect((await push(server, device, [changeOf('exams', examId, 'update', { duration_minutes: 10 })])).body.rejected).toHaveLength(1);
+    // Questions added later (E10) make the exam again.
+    await finishExam(server.db, examId);
+    const [exam] = await records<Exam>('exams');
+    expect(exam).toMatchObject({ title: 'Probeklausur', duration_minutes: 60 });
+  });
+
+  it('a deleted mock exam takes its set, questions and sittings with it; the attempts stay (rule 2)', async () => {
+    await setUp();
+    const slides = await addFile('Slides.txt', PAGES);
+    const examId = await createExam([slides]);
+    await server.worker.drain();
+    const runId = randomUUID();
+    const started = new Date().toISOString();
+    await push(server, device, [
+      changeOf('exam_runs', runId, 'create', { created_at: started, exam_id: examId, course_id: courseId, started_at: started, draft_answers: { answers: {}, marked: [] } }),
+    ]);
+
+    await push(server, device, [changeOf('exams', examId, 'update', { deleted_at: new Date().toISOString() })]);
+    expect((await records<Exam>('exams'))[0]!.deleted_at).not.toBeNull();
+    expect((await records<ExerciseSet>('exercise_sets')).find((s) => s.id === examId)!.deleted_at).not.toBeNull();
+    const questions = (await records<Exercise>('exercises')).filter((e) => e.set_id === examId);
+    expect(questions.length).toBeGreaterThan(0);
+    expect(questions.every((e) => e.deleted_at !== null)).toBe(true);
+    expect((await records<ExamRun>('exam_runs')).find((r) => r.id === runId)!.deleted_at).not.toBeNull();
+    // It is not made again.
+    await finishExam(server.db, examId);
+    expect((await records<Exam>('exams'))[0]!.deleted_at).not.toBeNull();
+  });
+
+  it('a mock exam deleted while it is being made gets no questions', async () => {
+    await setUp();
+    const slides = await addFile('Slides.txt', PAGES);
+    const examId = await createExam([slides]);
+    await push(server, device, [changeOf('exercise_sets', examId, 'update', { deleted_at: new Date().toISOString() })]);
+    await server.worker.drain();
+    expect(await records<Exam>('exams')).toEqual([]);
+    expect((await records<Exercise>('exercises')).filter((e) => e.set_id === examId && e.deleted_at === null)).toEqual([]);
+  });
+
+  it('names a practice set sent without a title, and keeps the title a device sends', async () => {
+    await setUp();
+    const slides = await addFile('Slides.txt', PAGES);
+    const set = (title?: string, made = Date.now()) => {
+      const id = randomUUID();
+      return {
+        id,
+        change: changeOf('exercise_sets', id, 'create', {
+          created_at: new Date(made).toISOString(),
+          course_id: courseId,
+          kind: 'practice',
+          topic_ids: [],
+          material_ids: [slides],
+          types: ['multiple_choice'],
+          difficulty: 'exam',
+          count: 1,
+          from_message_id: null,
+          ...(title ? { title } : {}),
+        }),
+      };
+    };
+    const old = set(undefined, Date.now() - 1_000);
+    const named = set('Woche 1');
+    expect((await push(server, device, [old.change, named.change])).body.rejected).toEqual([]);
+    await push(server, device, [changeOf('exercise_sets', named.id, 'update', { title: 'Woche 2' })]);
+    const sets = await records<ExerciseSet>('exercise_sets');
+    expect(sets.find((s) => s.id === old.id)!.title).toBe('Exercises 1');
+    expect(sets.find((s) => s.id === named.id)!.title).toBe('Woche 2');
+    // An empty title is refused.
+    expect((await push(server, device, [changeOf('exercise_sets', named.id, 'update', { title: '  ' })])).body.rejected).toHaveLength(1);
   });
 });

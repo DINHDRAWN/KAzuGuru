@@ -111,6 +111,7 @@ export const WRITABLE_FIELDS = {
       count: z.number().int().min(1).max(MAX_FLASHCARDS),
       from_message_id: z.uuid().nullable(),
       from_summary_id: z.uuid().nullable(),
+      title: name,
       stop_at: iso.nullable(),
       retry_at: iso.nullable(),
       deleted_at: iso.nullable(),
@@ -121,8 +122,7 @@ export const WRITABLE_FIELDS = {
     .refine((set) => set.count === undefined || set.count <= MAX_SET_SIZE || Boolean(set.from_summary_id), {
       message: 'too many exercises',
     }),
-  // A device makes flashcards from a summary (S7) and reports an exercise as wrong (E7). The AI's
-  // exercises are written by the server only.
+  // A device makes flashcards from a summary (S7). The AI's exercises are written by the server only.
   exercises: z
     .object({
       created_at: iso,
@@ -149,8 +149,8 @@ export const WRITABLE_FIELDS = {
     })
     .partial()
     .strict(),
-  // Mock exams are made by the server; a device changes nothing in them.
-  exams: z.object({}).strict(),
+  // Mock exams are made by the server; a device renames or deletes them (M6).
+  exams: z.object({ title: name, deleted_at: iso.nullable() }).partial().strict(),
   exam_runs: z
     .object({
       created_at: iso,
