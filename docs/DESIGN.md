@@ -25,8 +25,38 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 | `highlight` | `#FFE88F` | Quoted passage on a source page, with `#131B2E` text |
 | `page` | `#FFFFFF` | Background of an uploaded page shown as text |
 | `page-ink` | `#131B2E` | Text on `page` and on `highlight` |
+| `raised` | `#14171E` | Bars that float over the page: the bottom bar and the Ask bar |
 | `scrim` | `rgb(5 8 16 / 0.72)` | Darkens the screen behind a sheet such as "Hand in now?" |
 | `pressed` | `rgb(255 255 255 / 0.08)` | Laid over a button, row, chip or tab while it is pressed |
+
+Course colours. Each has a light tone for the icon and a dark tone for the tile behind it:
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `course-blue` | `#A3B8FF` | Icon |
+| `course-blue-tile` | `#1A2340` | Tile |
+| `course-teal` | `#6FD3C4` | Icon |
+| `course-teal-tile` | `#0E2E2A` | Tile |
+| `course-green` | `#9BD186` | Icon |
+| `course-green-tile` | `#1A2E14` | Tile |
+| `course-yellow` | `#E6CB62` | Icon |
+| `course-yellow-tile` | `#312A0C` | Tile |
+| `course-violet` | `#CDB4FF` | Icon |
+| `course-violet-tile` | `#2A1E47` | Tile |
+| `course-pink` | `#F5A8D3` | Icon |
+| `course-pink-tile` | `#3A1A2E` | Tile |
+| `course-grey` | `#C3CAD8` | Icon |
+| `course-grey-tile` | `#22262F` | Tile |
+
+The app colour replaces these tokens. Blue is the default and has the values above:
+
+| App colour | `primary` | `primary-text` | `selected` | `selected-border` | `selected-text` |
+| --- | --- | --- | --- | --- | --- |
+| Teal | `#0F766E` | `#7FD8CB` | `#0E2E2A` | `#4DB5A7` | `#BDEDE5` |
+| Violet | `#7440D6` | `#CDB4FF` | `#2A1E47` | `#A888EE` | `#E4D7FF` |
+| Grey | `#566074` | `#C9D1E0` | `#22262F` | `#96A0B5` | `#E1E6F0` |
+
+The dark blue background replaces `background` with `#0E1424`, `surface` with `#182036`, `raised` with `#1E2742`, `line` with `#2E3A5A`, `control-border` with `#7482A6` and `paper-line` with `#26314F`. Black is the default. Set the choices as attributes on the root element and keep these values in `tokens.css` too.
 
 - Define every colour once as a CSS variable with these names and never write a colour value in a component. A light theme may follow later.
 - Set `color-scheme: dark`, so date pickers, lists and scroll bars are dark too. Ignore the light or dark setting of the device.
@@ -42,16 +72,29 @@ The look comes from a corrected German exam: lined paper, blue ink, and points i
 
 ## Layout
 
-- Designed at 390 × 844. Side padding 20 px, radius 8 px, gaps 8, 12 and 20 px.
+- Designed at 390 × 844. Side padding 20 px, radius 8 px, gaps 8, 12 and 20 px. Bars that float over the page are fully round; everything that lies on the page keeps the 8 px radius.
+- The large text size multiplies every text size and line height by 1.19 (body text 19/27). Rows and buttons grow with their text.
 - Touch targets are at least 44 px high, main buttons 48 px.
 - Home, Courses and Settings have the bottom bar. All other screens have a back or close button.
 - Scores and points sit to the right of the red margin line, in the mono font. Home shows the days left until an exam in the same place.
 - Activity is a plain terminal window in the mono font, 13/20, on `terminal`: time in `muted`, device in `primary-text`, text in `ink`, problems in `correction`.
-- No permanent offline label and no emoji. Icons are 2 px line icons.
+- No permanent offline label and no emoji. Icons are 2 px line icons in two tones: the main shape in the text colour, one detail in `selected-border`, for example the door of the house or the lines on a page. Arrows, plus, close and tick have one tone. An icon on a filled button has one tone.
 - A laptop layout is not designed yet. Until then, centre the phone layout with a maximum width.
 
 ## Patterns
 
+- **Fields are rows on an exam sheet** (screens `45` and `48`). Fields that belong together share one `surface` sheet with a `control-border` outline and lines between the rows. Each row has its label on top (14/20, `muted`), the value below (18/26, 600) and, right of the red margin line (64 px wide), one mark: the icon of the field, the chevron of a list, the eye of a password or the unit of a number. The whole row is the touch target and opens the date picker, list or keyboard.
+  - Selected: `selected` behind the row, a 3 px `primary-text` line at its left edge, and the label in `primary-text`. This replaces the focus ring inside a sheet.
+  - Error: a 3 px `correction` line at the left edge and the message with its icon under the value, linked with `aria-describedby`.
+  - Cannot be changed: value in `muted` and a lock in the margin.
+  - A long answer is one sheet with lined paper; its points stand at the top of the margin. A code answer keeps its own layout.
+  - A hint under a field appears only if the label cannot say it. "Any module at your university" and "You can add or change it later" go.
+- **The bottom bar floats** (screens `43` and `44`): 20 px from the sides and 24 px from the bottom, or 12 px above the safe area if that is more; 64 px high, fully round, `raised` with a `control-border` outline and a soft shadow. The page scrolls under it and fades into `background`; the page ends with enough space that its last row can be scrolled clear of the bar.
+  - The current tab has a round `selected` highlight, with its icon and label in `selected-text`. When another tab is tapped, the highlight glides there in 320 ms with a slight overshoot, `cubic-bezier(.3, 1.25, .4, 1)`, and the new page fades in over 200 ms. The bar must stay mounted while the page changes, or the highlight cannot glide.
+  - With reduced motion, both change at once.
+- The Ask bar on the course screen has the same round shape on `raised`, 60 px high, with a round 44 px send button (screen `47`). The field inside the Ask panel follows it.
+- A course shows its icon on a coloured tile wherever its name is a row title or page title: Courses, exams on Home, the course screen. The colour is never the only sign, because the icon and the name are always there.
+- Turning a flashcard flips it around its vertical axis in 400 ms, like paper. The definition is on the back, so it cannot be read or reached by a screen reader before. With reduced motion, the card changes without the flip.
 - Every button, link, row, chip and tab shows `pressed` over its colour from the moment it is touched, so a tap is seen at once. It never changes the size or place of anything.
 - Deleting a topic shows "Topic 2 deleted" with Undo above the main button for 10 seconds.
 - "Hand in" sits at the top of a mock exam, away from "Next question", and always opens the question "Hand in now?". "Keep working" is the main button there.
@@ -122,5 +165,14 @@ Names, numbers, dates and course content in the images are sample data. `design/
 | `40-Flashcard.png` | Flashcards, term |
 | `41-FlashcardBack.png` | Flashcards, definition |
 | `42-AskPanel.png` | Ask panel over the course |
+| `43-TabsFloat.png` | Home, with the floating bar |
+| `44-CoursesLook.png` | Courses, with their own icons |
+| `45-AddCourseSheet.png` | Add course, exam sheet |
+| `46-CourseLook.png` | Icon and colour of a course |
+| `47-CourseFloat.png` | Course, with the round Ask bar |
+| `48-FieldStates.png` | Fields, all kinds |
+| `49-Appearance.png` | Settings, appearance |
+
+Screens `43` to `49` are newer than the others. Where they differ in fields, icons, bars or colours, they are right.
 
 In "Ask, choose files", files are listed by name only.

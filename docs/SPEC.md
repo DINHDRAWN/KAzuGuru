@@ -56,6 +56,7 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | C3 | Show processing progress per file, and allow a retry when a file fails |
 | C4 | Let the user add, rename, reorder and delete topics; after deleting one, offer Undo for 10 seconds; the AI never creates topics |
 | C5 | Open any source page inside the app |
+| C6 | Give each course one of 10 icons and one of 7 colours, when adding or editing it; a new course starts with the book icon and the first colour that no other course uses. Both sync like the name |
 
 ### Ask
 
@@ -151,6 +152,14 @@ Each requirement has an ID so that code, tests and bug reports can refer to it.
 | L6 | Delete entries after 90 days |
 | L7 | Show the log under Settings as plain text in a terminal window: one line per entry, newest at the bottom, problems in red; new entries appear while the window is open, and it scrolls along unless the user has scrolled up |
 
+### Appearance
+
+| ID | Requirement |
+|---|---|
+| V1 | Under Settings, choose the app colour (blue, teal, violet or grey), the background (black or dark blue) and the text size (normal or large), with a preview that changes at once |
+| V2 | Save these choices on the device only, so phone and laptop can differ; apply them before the first screen is drawn, so nothing flashes |
+| V3 | Red keeps its meaning with every choice: it is never offered as an app or course colour |
+
 A study plan, reminders and store apps come after the first release.
 
 ## Offline use
@@ -200,7 +209,8 @@ The app is designed for the phone first and shows no courses until the user adds
 | Home | Due exercises, exams with the days left and the nearest first, weakest topics; the number of waiting changes only while the server is away; before the first course only “Add your first course” and empty sections | Start practice |
 | Server not reachable | Changes waiting on this device and when the server was last reached | Try again |
 | Courses | All courses with the number of exercises due, or an empty page | Add course |
-| New course | Name, optional exam date, language of the exercises | Add course |
+| New course | Name, optional exam date, language of the exercises, icon and colour | Add course |
+| Icon and colour | 10 icons and 7 colours, with a preview of the course | Save |
 | Topics | The user's own topic list | Add topic |
 | Add material | Files, their type and the topics they cover | Add to course |
 | Course | Practise and Create, topics with scores, material, exercise sets, mock exams, download; the Ask bar at the bottom | Practise |
@@ -211,13 +221,14 @@ The app is designed for the phone first and shows no courses until the user adds
 | Export | PDF, Markdown, flashcards (CSV) and copy, for an answer or a summary | Choose a format |
 | Practice | One exercise at a time: multiple choice, number, text, code or flashcard; then grade, solution and source | Check answer |
 | Mock exam | Time left, question overview, answers, a question before handing in; then the results | Hand in |
-| Settings | Server connection, links to AI spending and Activity, storage, export, account | Open a section |
+| Settings | Links to Appearance, AI spending and Activity, server connection, storage, export, account | Open a section |
+| Appearance | App colour, background, text size, with a preview | Choose |
 | AI spending | Cost this month, split by purpose, and the monthly limit | Save limit |
 | Activity | Running log of all devices and the server in a terminal window | None, only for reading |
 
 No screen has a permanent offline label, including mock exams and their results. Home shows the number of waiting changes only while the server cannot be reached, and a button that needs internet explains why it is not available.
 
-The app has one dark theme for now and ignores the light or dark setting of the device. All colours are named in one place, so a light theme can be added later. Uploaded pages keep their original colours.
+The app is dark for now and ignores the light or dark setting of the device; app colour, background and text size can be chosen (V1). All colours are named in one place, so a light theme can be added later. Uploaded pages keep their original colours.
 
 ## Architecture
 
@@ -256,7 +267,7 @@ Seventeen tables hold everything. All except accounts, devices, jobs and ai_usag
 
 | Table | Holds | Important fields |
 |---|---|---|
-| courses | One class | name, language, exam_date, archived |
+| courses | One class | name, language, exam_date, icon, color, archived |
 | materials | One uploaded file | course_id, kind (script, slides, exercise_sheet, old_exam, notes), topic_ids, file_path, status |
 | pages | One page of a file | material_id, page_number, text, image_path |
 | topics | One topic in a course | course_id, name, position |
@@ -395,5 +406,6 @@ The app answers questions from your files after milestone 4 and creates exercise
 | 7. Repetition | Due exercises, weak topics, Home screen in use | Due dates follow rule R2 and never pass the exam date |
 | 8. Store apps | Capacitor for iOS and Android | Offline and sync checks pass on a real iPhone and a real Android phone |
 | 9. Summaries and export | Summaries in Ask, summary page, export of answers and summaries as PDF, Markdown, CSV and text, flashcards | "All terms and definitions" on a 100-page slide deck lists terms from all parts of the deck, and every quote is on its page; a summary can be stopped and resumed; the PDF opens on an iPhone and an Android phone; the CSV imports into Anki; flashcards work in flight mode |
+| 10. Look and customisation | Exam sheet fields, two-tone icons, floating bottom bar, course icons and colours, Appearance, flashcards that turn over | A course icon and colour chosen on the phone appear on the laptop; courses from before the update get an icon and different colours; every app colour with both backgrounds and both text sizes passes the contrast check of 4.5:1 and cuts nothing off at 360 px width; the last row of Home can be scrolled clear of the bar |
 
 Milestone 8 is not part of the first release.
