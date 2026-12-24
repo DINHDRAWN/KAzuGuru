@@ -57,6 +57,14 @@
   --side: 20px;
 }
 
+/* V1: the swatch of each app colour on the Appearance screen is its `primary` (screen 49). */
+:root {
+  --app-blue: #2f55d9;
+  --app-teal: #0f766e;
+  --app-violet: #7440d6;
+  --app-grey: #566074;
+}
+
 /* V1: the app colour replaces these tokens. Blue is the default, with the values above. */
 :root[data-color='teal'] {
   --primary: #0f766e;

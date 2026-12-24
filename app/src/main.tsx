@@ -14,8 +14,16 @@ import './styles/tokens.css';
 import './styles/app.css';
 
 import { router } from './App.tsx';
+import { APPEARANCE_KEY, applyAppearance, loadAppearance } from './lib/appearance.ts';
 import { keepAppUpdated } from './lib/updates.ts';
 import { sync } from './sync/engine.ts';
+
+// V2: public/appearance.js has set this device's look already; with the styles loaded, the
+// browser's bars take its colour too. A choice made in another tab shows here as well.
+applyAppearance(loadAppearance());
+window.addEventListener('storage', (event) => {
+  if (event.key === APPEARANCE_KEY) applyAppearance(loadAppearance());
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

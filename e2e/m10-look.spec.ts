@@ -2,7 +2,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { devices, type Browser, type Page } from '@playwright/test';
+import { ASK_FILE, askCoursePages } from './ask-course.ts';
 import { createTestAccount, expect, logIn, query, test } from './fixtures.ts';
+import { makePdf } from './pdf.ts';
 
 /** A colour token as the browser computes it, such as "rgb(26, 35, 64)". */
 async function colour(page: Page, value: string): Promise<string> {
@@ -224,4 +226,196 @@ test('M10 done when: courses from before the update get an icon and different co
   await page.getByRole('link', { name: /Statistics/ }).click();
   await page.getByRole('link', { name: 'Edit Statistics' }).click();
   await expect(page.getByRole('link', { name: 'Icon and colour Book, teal' })).toBeVisible();
+});
+
+/**
+ * What is wrong with the look of the screen shown (V1, milestone 10): every text measured against
+ * what lies behind it, as WCAG computes contrast (4.5:1 for all text here), and anything that is
+ * cut off or sticks out at the side. Disabled controls and text hidden under the bar are left out.
+ */
+async function lookProblems(page: Page): Promise<string[]> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const name = (el: Element) =>
+      `${el.tagName.toLowerCase()}.${String(el.getAttribute('class') ?? '').trim().replace(/\s+/g, '.')} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+    const rgba = (value: string): number[] | null => {
+      const m = /rgba?\(([^)]+)\)/.exec(value);
+      if (!m) return null;
+      const [r, g, b, a = 1] = m[1]!.split(/[\s,/]+/).filter(Boolean).map(Number);
+      return [r!, g!, b!, a];
+    };
+    const over = (top: number[], below: number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + below[i]! * (1 - top[3]!)).concat(1);
+    const luminance = (c: number[]) => {
+      const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+    };
+    const contrast = (a: number[], b: number[]) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi! + 0.05) / (lo! + 0.05);
+    };
+    const scrollsSideways = (el: Element) => {
+      for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+      return false;
+    };
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > width) problems.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+    const canvas = rgba(getComputedStyle(document.documentElement).backgroundColor)!;
+
+    for (const el of document.querySelectorAll('body *')) {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      if (style.display === 'none' || style.visibility === 'hidden' || box.width <= 1 || box.height <= 1) continue;
+      if (el.closest('svg, .visually-hidden') || /^(INPUT|SELECT|TEXTAREA|OPTION)$/.test(el.tagName)) continue;
+
+      if (/hidden|clip/.test(style.overflowX) && el.scrollWidth > el.clientWidth + 1) problems.push(`cut off at the side: ${name(el)}`);
+      if (/hidden|clip/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1) problems.push(`cut off below: ${name(el)}`);
+      if (box.right > width + 0.5 && style.position !== 'fixed' && !scrollsSideways(el)) problems.push(`sticks out at the side: ${name(el)}`);
+
+      const hasText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== '');
+      if (!hasText || el.closest('button:disabled, [aria-disabled="true"]')) continue;
+      let faded = false;
+      for (let n: Element | null = el; n; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 1) faded = true;
+      if (faded) continue;
+      const stack = document.elementsFromPoint(Math.min(box.left + box.width / 2, width - 1), box.top + box.height / 2);
+      const at = stack.indexOf(el);
+      if (at < 0) continue;
+      // Under something that is not part of it, such as the bottom bar: it cannot be seen there.
+      if (stack.slice(0, at).some((n) => !el.contains(n) && (rgba(getComputedStyle(n).backgroundColor)?.[3] ?? 0) >= 1)) continue;
+      let behind = canvas;
+      for (const n of stack.slice(at).reverse()) {
+        const background = rgba(getComputedStyle(n).backgroundColor);
+        if (background && background[3]! > 0) behind = over(background, behind);
+      }
+      const ratio = contrast(over(rgba(style.color)!, behind), behind);
+      if (ratio < 4.5) problems.push(`contrast ${ratio.toFixed(2)}: ${name(el)}`);
+    }
+    return problems;
+  });
+}
+
+/** A course with one topic, the statistics script and three multiple choice exercises, practised: one right, two wrong. */
+async function practisedCourse(page: Page): Promise<string> {
+  await addCourse(page, 'Statistics', '2027-02-02');
+  const courseId = new URL(page.url()).pathname.split('/')[2]!;
+  await page.goto(`/courses/${courseId}/topics`);
+  await page.getByLabel('New topic').fill('Descriptive statistics');
+  await page.getByLabel('New topic').press('Enter');
+  await expect(page.getByRole('button', { name: 'Delete Descriptive statistics' })).toBeVisible();
+  await page.goto(`/courses/${courseId}/material/new`);
+  await page.locator('input[type="file"]').setInputFiles({ name: ASK_FILE, mimeType: 'application/pdf', buffer: makePdf(askCoursePages()) });
+  await page.getByRole('button', { name: 'Add to course' }).click();
+  await expect(page.getByRole('list', { name: 'Files' }).getByRole('listitem')).toContainText(/\d+ pages/, { timeout: 120_000 });
+  await page.goto(`/courses/${courseId}/create`);
+  await page.getByRole('button', { name: 'Open text', exact: true }).click();
+  for (let i = 10; i > 3; i--) await page.getByRole('button', { name: 'Fewer' }).click();
+  await page.getByRole('button', { name: 'Create 3 exercises' }).click();
+  await expect(page.getByRole('heading', { name: '3 exercises are ready' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Practise the 3' }).click();
+  for (const right of [true, false, false]) {
+    await page.getByRole('group', { name: 'Answers' }).getByRole('button').nth(right ? 0 : 1).click();
+    await page.getByRole('button', { name: 'Check answer' }).click();
+    await page.getByRole('button', { name: /^(Next exercise|Finish)$/ }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Practice done' })).toBeVisible();
+  return courseId;
+}
+
+const COMBINATIONS = ['blue', 'teal', 'violet', 'grey'].flatMap((color) =>
+  ['black', 'dark-blue'].flatMap((background) => ['normal', 'large'].map((text) => ({ color, background, text }))),
+);
+
+// One test and one course for all 16 choices, so that it does not slow the shared test server for the others.
+test('M10 done when: every app colour with both backgrounds and both text sizes passes the 4.5:1 contrast check and cuts nothing off at 360 px', async ({ page }) => {
+  test.setTimeout(300_000);
+  const courseId = await practisedCourse(page);
+  // 360 px wide; tall, so that every row of a screen is in view at once.
+  await page.setViewportSize({ width: 360, height: 2400 });
+  const screens: [string, string, ((p: Page) => Promise<void>)?][] = [
+    ['Home', '/'],
+    ['Courses', '/courses'],
+    ['course, topics', `/courses/${courseId}`],
+    ['course, exercises', `/courses/${courseId}?tab=sets`],
+    ['course, material', `/courses/${courseId}?tab=material`],
+    ['add course, with an error', '/courses/new', (p) => p.getByRole('button', { name: 'Add course' }).click()],
+    ['icon and colour', `/courses/${courseId}/edit/look`],
+    ['create', `/courses/${courseId}/create`],
+    ['settings', '/settings'],
+    ['appearance', '/settings/appearance'],
+    [
+      'a practised exercise',
+      `/courses/${courseId}/practice`,
+      async (p) => {
+        // A new round each time: the one before was left at its first result.
+        await p.evaluate(() => Object.keys(localStorage).forEach((k) => k.startsWith('kazuguru-practice:') && localStorage.removeItem(k)));
+        await p.reload();
+        await p.getByRole('group', { name: 'Answers' }).getByRole('button').nth(1).click();
+        await p.getByRole('button', { name: 'Check answer' }).click();
+        await expect(p.getByRole('heading', { name: 'Not quite' })).toBeVisible();
+      },
+    ],
+  ];
+  for (const { color, background, text } of COMBINATIONS) {
+    await page.evaluate((look) => localStorage.setItem('kazuguru-appearance', JSON.stringify(look)), { color, background, text });
+    for (const [title, path, then] of screens) {
+      await page.goto(path);
+      await expect(page.locator('h1').first()).toBeVisible();
+      await then?.(page);
+      // The stored choice is on the root element when the screen is drawn.
+      expect(await page.evaluate(() => document.documentElement.getAttribute('data-text'))).toBe(text === 'large' ? 'large' : null);
+      expect(await lookProblems(page), `${title}: ${color}, ${background}, ${text}`).toEqual([]);
+    }
+  }
+});
+
+test('V1, V2: a choice on Appearance shows at once, is set before the app draws after a restart, and stays on this device', async ({ page, browser, account }) => {
+  await page.goto('/settings');
+  await page.getByRole('link', { name: 'Appearance' }).click();
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  const root = page.locator('html');
+  await expect(page.getByRole('radio', { name: 'Blue', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Red' })).toHaveCount(0);
+
+  // At once: the attributes change, and with them the preview and everything else.
+  const before = await colour(page, 'var(--primary)');
+  await page.getByRole('radio', { name: 'Teal' }).check();
+  await page.getByRole('radio', { name: 'Dark blue' }).check();
+  await page.getByRole('radio', { name: 'Large' }).check();
+  await expect(root).toHaveAttribute('data-color', 'teal');
+  await expect(root).toHaveAttribute('data-background', 'dark-blue');
+  await expect(root).toHaveAttribute('data-text', 'large');
+  expect(await colour(page, 'var(--primary)')).not.toBe(before);
+  await expect(page.locator('.appearance-preview-button')).toHaveCSS('background-color', await colour(page, 'var(--primary)'));
+  await expect(root).toHaveCSS('font-size', '19.04px');
+
+  // After a restart, the root element has them before the app's own code runs and draws.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.getElementById('root')) return;
+      (window as unknown as { seen: string | null }).seen = [
+        document.documentElement.getAttribute('data-color'),
+        document.documentElement.getAttribute('data-background'),
+        document.documentElement.getAttribute('data-text'),
+      ].join(' ');
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Appearance', level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { seen: string }).seen)).toBe('teal dark-blue large');
+  await expect(page.getByRole('radio', { name: 'Teal' })).toBeChecked();
+
+  // Only this device: the same account on another one keeps blue, black and normal.
+  const other = await browser.newContext({ baseURL: 'http://localhost:3100', viewport: { width: 390, height: 844 } });
+  const laptop = await other.newPage();
+  await logIn(laptop, account);
+  await expect(laptop.locator('html')).not.toHaveAttribute('data-color');
+  await expect(laptop.locator('html')).not.toHaveAttribute('data-text');
+  await other.close();
+
+  // The PDF export ignores the choice: printed, the text keeps its normal size.
+  await page.emulateMedia({ media: 'print' });
+  await expect(root).toHaveCSS('font-size', '16px');
+  await page.emulateMedia({ media: 'screen' });
+  await expect(root).toHaveCSS('font-size', '19.04px');
 });

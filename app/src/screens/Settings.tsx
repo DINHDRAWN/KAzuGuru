@@ -36,6 +36,11 @@ export function Settings() {
   return (
     <TabScreen title="Settings">
       <div className="card settings-group">
+        {/* V1: app colour, background and text size, on this device only. */}
+        <Link to="/settings/appearance" className="settings-row">
+          Appearance
+          <ChevronIcon />
+        </Link>
         {server?.status === 'away' ? (
           <Link to="/sync" className="settings-row">
             <span>Server</span>

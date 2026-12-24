@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-
 import { Activity } from './screens/Activity.tsx';
 import { AddMaterial } from './screens/AddMaterial.tsx';
 import { AiSpending } from './screens/AiSpending.tsx';
+import { Appearance } from './screens/Appearance.tsx';
 import { AskNew, AskPanel } from './screens/Ask.tsx';
 import { AskSource } from './screens/AskSource.tsx';
 import { Course } from './screens/Course.tsx';
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
       { path: '/courses/:courseId/summaries/:summaryId', element: <SummaryPage /> },
       { path: '/courses/:courseId/summaries/:summaryId/sources/:number', element: <SummarySource /> },
       { path: '/sync', element: <Sync /> },
+      { path: '/settings/appearance', element: <Appearance /> },
       { path: '/settings/activity', element: <Activity /> },
       { path: '/settings/ai-spending', element: <AiSpending /> },
       { path: '*', element: <Navigate to="/" replace /> },
