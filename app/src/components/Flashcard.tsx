@@ -27,15 +27,23 @@ export function Flashcard(props: { exercise: Exercise; answered: boolean; onGrad
         <p className="subtitle">
           {solution.summary_title} · {solution.section}
         </p>
-        <section className={turned ? 'paper flashcard flashcard-back' : 'paper flashcard'} aria-label="Flashcard" aria-live="polite">
-          {turned ? (
-            <>
-              <h1 className="flashcard-term-small">{exercise.prompt}</h1>
-              <p className="flashcard-definition">{solution.definition}</p>
-            </>
-          ) : (
-            <h1 className="flashcard-term">{exercise.prompt}</h1>
-          )}
+        {/*
+          Turning flips the card around its vertical axis, like paper (DESIGN.md, Patterns); with
+          reduced motion it changes at once. The back only exists once the card is turned, so the
+          definition cannot be read or reached by a screen reader before.
+        */}
+        <section className={turned ? 'flashcard-turn flashcard-turned' : 'flashcard-turn'} aria-label="Flashcard" aria-live="polite">
+          <div className="flashcard-card">
+            <div className="paper flashcard" aria-hidden={turned || undefined} inert={turned || undefined}>
+              <h1 className="flashcard-term">{exercise.prompt}</h1>
+            </div>
+            {turned && (
+              <div className="paper flashcard flashcard-back">
+                <h1 className="flashcard-term-small">{exercise.prompt}</h1>
+                <p className="flashcard-definition">{solution.definition}</p>
+              </div>
+            )}
+          </div>
         </section>
         {turned && <FlashcardSource exercise={exercise} />}
       </main>

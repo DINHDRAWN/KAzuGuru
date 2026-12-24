@@ -3370,6 +3370,38 @@ button.icon-button {
   justify-content: flex-start;
 }
 
+/*
+ * Turning flips the card around its vertical axis in 400 ms, like paper. Both sides lie in one
+ * place; the back is turned half a circle already, so it reads the right way round when the card
+ * has turned. With reduced motion, the card changes without the flip (see the rule at the top).
+ */
+.flashcard-turn {
+  flex: 1 1 auto;
+  display: flex;
+  perspective: 1600px;
+}
+
+.flashcard-card {
+  flex: 1 1 auto;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 400ms ease-in-out;
+}
+
+.flashcard-turned .flashcard-card {
+  transform: rotateY(180deg);
+}
+
+.flashcard-card > .flashcard {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-card > .flashcard-back {
+  transform: rotateY(180deg);
+}
+
 .flashcard-term {
   font-size: 2.125rem;
   line-height: 2.625rem;

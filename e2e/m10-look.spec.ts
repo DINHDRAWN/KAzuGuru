@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { devices, type Browser, type Page } from '@playwright/test';
 import { ASK_FILE, askCoursePages } from './ask-course.ts';
+import { courseWithFiles, openAsk } from './ask-helpers.ts';
 import { createTestAccount, expect, logIn, query, test } from './fixtures.ts';
 import { makePdf } from './pdf.ts';
+import { deckPages } from './summary-deck.ts';
 
 /** A colour token as the browser computes it, such as "rgb(26, 35, 64)". */
 async function colour(page: Page, value: string): Promise<string> {
@@ -418,4 +420,40 @@ test('V1, V2: a choice on Appearance shows at once, is set before the app draws 
   await expect(root).toHaveCSS('font-size', '16px');
   await page.emulateMedia({ media: 'screen' });
   await expect(root).toHaveCSS('font-size', '19.04px');
+});
+
+test('a flashcard turns over like paper; its back cannot be reached before, and with reduced motion it turns at once', async ({ page }) => {
+  test.setTimeout(180_000);
+  const courseId = await courseWithFiles(page, 'Language models', [{ name: 'Slides 2.pdf', buffer: makePdf(deckPages(3)) }]);
+  await page.goto(`/courses/${courseId}`);
+  await openAsk(page);
+  await page.getByRole('button', { name: 'All terms and definitions in Slides 2.pdf' }).click();
+  await page.getByRole('region', { name: 'Terms and definitions' }).getByRole('link', { name: /3 terms/ }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Practise 3 cards' }).click();
+
+  const card = page.getByRole('region', { name: 'Flashcard' });
+  const turning = card.locator('.flashcard-card');
+  const turned = () => turning.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m11);
+  await expect(card.getByRole('heading', { name: 'Term 1' })).toBeVisible();
+  // Before it is turned, the definition is not there at all, so a screen reader cannot reach it.
+  await expect(card).not.toContainText('explained on slide 1');
+  await expect(turning).toHaveCSS('transition', /transform 0\.4s/);
+  expect(await turned()).toBe(1);
+
+  // Around its vertical axis: half a circle, after which the back reads the right way round.
+  await page.getByRole('button', { name: 'Turn card' }).click();
+  await expect(card).toContainText('Term 1 is the idea explained on slide 1 of this deck.');
+  await expect.poll(turned).toBeCloseTo(-1, 5);
+  await expect(card.getByRole('heading')).toHaveCount(1);
+  await expect(card.locator('.flashcard-back')).toBeVisible();
+
+  // The next card starts with its front; with reduced motion it turns without the flip.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Knew it' }).click();
+  await expect(card.getByRole('heading', { name: 'Term 2' })).toBeVisible();
+  expect(await turned()).toBe(1);
+  await expect(turning).toHaveCSS('transition-duration', '0s');
+  await page.getByRole('button', { name: 'Turn card' }).click();
+  expect(await turned()).toBeCloseTo(-1, 5);
+  await expect(card).toContainText('Term 2 is the idea explained on slide 2 of this deck.');
 });
