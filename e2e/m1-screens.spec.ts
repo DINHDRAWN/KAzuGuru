@@ -232,6 +232,39 @@ test('buttons explain why they cannot be used yet', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible();
 });
 
+test('A9: the Ask bar floats at the bottom without a band, and the course scrolls under it', async ({ page }) => {
+  await addCourse(page, 'Ethics');
+  await addTopics(page, Array.from({ length: 12 }, (_, i) => `Topic ${i + 1}`));
+  await page.getByRole('link', { name: 'Back to the course' }).click();
+  await page.getByRole('button', { name: 'Add material' }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Ethics notes') });
+  await page.getByRole('button', { name: 'Add to course' }).click();
+  await page.getByRole('button', { name: 'Topics', exact: true }).click();
+
+  const ask = page.getByRole('link', { name: 'Ask about this course' });
+  const footer = page.locator('footer', { has: ask });
+  const topics = page.getByRole('list').filter({ has: page.getByText('Topic 12', { exact: true }) });
+  const editTopics = page.getByRole('link', { name: 'Edit topics' });
+
+  // At the top of a course longer than the screen, the bar is already in reach and the list runs on under it.
+  await expect(topics.getByRole('listitem')).toHaveCount(12);
+  await expect(editTopics).not.toBeInViewport();
+  await expect(ask).toBeInViewport();
+  const list = (await topics.boundingBox())!;
+  expect(list.y + list.height).toBeGreaterThan((await footer.boundingBox())!.y);
+
+  // No band and no line: behind the bar the footer fades from nothing into the page colour.
+  await expect(footer).toHaveCSS('border-top-style', 'none');
+  await expect(footer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(footer).toHaveCSS('background-image', /^linear-gradient\(rgba\(0, 0, 0, 0\).*rgb\(0, 0, 0\)/);
+
+  // At the end of the course, the last button sits above the bar, never under it.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(editTopics).toBeInViewport();
+  const button = (await editTopics.boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual((await ask.boundingBox())!.y);
+});
+
 
 test.describe('dark theme', () => {
   test.use({ colorScheme: 'light' });

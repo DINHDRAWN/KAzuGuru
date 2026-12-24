@@ -1404,11 +1404,14 @@ label:has(input:not(:disabled)):active,
   color: var(--muted);
 }
 
-/* The course screen's footer holds the Ask bar on the surface colour, as in screen 17. */
+/*
+ * On the course screen the Ask bar floats at the bottom, without the band and line of screen 17.
+ * The course scrolls under it and fades into the page colour just above it; beside and below the
+ * bar the footer is the page colour itself, so no edge shows.
+ */
 .screen-footer:has(> .ask-bar) {
-  padding-top: 10px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  background: linear-gradient(transparent, var(--background) 24px);
 }
 
 body:has(.ask-panel[open]) {
